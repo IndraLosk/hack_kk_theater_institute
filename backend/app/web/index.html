@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Театральный институт им. Б. Щукина — графики</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <section id="view-upload" class="upload-view hidden">
+    <div class="upload-card">
+      <h1>Театральный институт имени Бориса Щукина</h1>
+      <p class="hint">Загрузите файл с данными в формате .xlsx — до 20 МБ — или откройте уже загруженный.</p>
+
+      <form id="upload-form">
+        <input id="file-input" type="file" name="file" accept=".xlsx">
+
+        <div class="upload-actions">
+          <button id="pick-button" class="button secondary" type="button">Выбрать файл</button>
+          <button id="upload-button" class="button primary" type="button" disabled>Загрузить документ</button>
+        </div>
+
+        <div id="file-name" class="file-name">Файл не выбран</div>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="saved">
+        <h2>Загруженные файлы</h2>
+        <ul id="file-list" class="file-list"></ul>
+        <p id="file-list-empty" class="hint muted">Пока ничего не загружено.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-charts" class="charts-view hidden">
+    <header class="topbar">
+      <div>
+        <span id="file-label" class="file-title"></span>
+        <span id="file-meta" class="file-meta muted"></span>
+      </div>
+      <div class="topbar-actions">
+        <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
+        <button id="new-file-button" class="button secondary small" type="button">Другой файл</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <h2>Период</h2>
+        <label class="field">
+          <span>С даты</span>
+          <input id="date-from" type="date">
+        </label>
+        <label class="field">
+          <span>По дату</span>
+          <input id="date-to" type="date">
+        </label>
+        <p id="range-hint" class="hint muted"></p>
+        <button id="reset-dates" class="button secondary small" type="button">Весь период</button>
+      </aside>
+
+      <main class="chart-area">
+        <div id="legend" class="legend"></div>
+        <div id="chart-box" class="chart-box"></div>
+        <p id="chart-empty" class="empty hidden">Нет числовых данных за выбранный период</p>
+      </main>
+    </div>
+
+    <footer class="bottombar">
+      <div class="field wide">
+        <span>Лист</span>
+        <div id="sheet-picker"></div>
+      </div>
+
+      <div class="field">
+        <span>Дата / ось X</span>
+        <div id="x-picker"></div>
+      </div>
+
+      <div class="field wide">
+        <span>Столбцы значений</span>
+        <div id="y-picker"></div>
+      </div>
+
+      <div class="field wide">
+        <span>Тип графика</span>
+        <div id="type-picker"></div>
+      </div>
+    </footer>
+  </section>
+
+  <div id="add-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-card">
+      <header class="modal-head">
+        <h2 id="add-modal-title">Добавить данные</h2>
+        <button id="add-close" class="icon-button" type="button" aria-label="Закрыть">&times;</button>
+      </header>
+
+      <div class="modal-body">
+        <div class="field">
+          <span>Файл</span>
+          <div id="add-file-picker"></div>
+        </div>
+
+        <div class="modal-upload">
+          <input id="add-file-input" type="file" accept=".xlsx">
+          <button id="add-file-button" class="button secondary small" type="button">Загрузить ещё файл</button>
+          <span id="add-file-hint" class="muted small"></span>
+        </div>
+
+        <div class="field">
+          <span>Лист</span>
+          <div id="add-sheet-picker"></div>
+        </div>
+
+        <label class="field hidden" id="add-sheet-name-field">
+          <span>Название нового листа</span>
+          <input id="add-sheet-name" type="text" placeholder="Например, Январь 2027" autocomplete="off">
+        </label>
+
+        <div class="field">
+          <span id="add-columns-title">Значения по столбцам</span>
+          <div id="add-columns" class="add-columns"></div>
+        </div>
+
+        <p id="add-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <footer class="modal-foot">
+        <button id="add-cancel" class="button secondary" type="button">Отмена</button>
+        <button id="add-save" class="button primary" type="button">Сохранить</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
