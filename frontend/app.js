@@ -1252,11 +1252,21 @@ function syncCompareUi() {
   els.compareButton.classList.toggle("secondary", compare.active);
 }
 
+function plural(count, one, few, many) {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (last > 1 && last < 5) return few;
+  if (last === 1) return one;
+  return many;
+}
 function openCharts(dataset) {
   app.dataset = dataset;
   app.merged = buildMergedSheet(dataset);
 
-  const metaText = `${dataset.sheets.length} листов · ${dataset.rows} строк`;
+  const sheetsCount = dataset.sheets.length;
+  const rowsCount = dataset.rows;
+  const metaText = `${sheetsCount} ${plural(sheetsCount, "лист", "листа", "листов")} · ${rowsCount} ${plural(rowsCount, "строка", "строки", "строк")}`;
   els.fileLabel.textContent = dataset.filename;
   els.fileMeta.textContent = metaText;
   const dashLabel = document.getElementById("dash-file-label");
@@ -1347,10 +1357,10 @@ async function loadAddFile(name) {
   setAddStatus("Читаем файл…");
   try {
     const dataset = await fetchDataset(name);
-    addState.dataset = dataset;
+    addState.dataset = { ...dataset, sheets: dataset.source_sheets ?? dataset.sheets };
     addState.file = name;
 
-    const options = dataset.sheets.map((sheet, index) => ({
+    const options = addState.dataset.sheets.map((sheet, index) => ({
       value: String(index),
       label: sheet.name,
     }));
