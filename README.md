@@ -135,6 +135,8 @@ frontend/                # вёрстка без сборки, отдаётся 
 | GET | `/api/data?file=<имя>` | разобранный файл: листы, колонки с типами, строки |
 | POST | `/upload` | загрузка `.xlsx` (multipart, до 20 МБ) |
 | POST | `/api/rows` | добавить строку или создать лист |
+| GET | `/api/dashboard?file=<имя>` | KPI, план-факт, репертуар, жизненный цикл |
+| GET | `/api/ticket-sales` | снимки остатков и покупок билетов из Intickets |
 
 `POST /api/rows`:
 
@@ -149,6 +151,53 @@ frontend/                # вёрстка без сборки, отдаётся 
   ]
 }
 ```
+
+## Афиша и продажи билетов (Intickets)
+
+В `scripts/` два независимых инструмента; в приложении они не запускаются.
+
+`parse_shchukin_afisha.py` — разбирает афишу `theatre.htvs.ru/afisha/` (Bitrix,
+серверный HTML) и пишет `.xlsx` с листами «Сеансы», «Сводка», «О данных»:
+
+```bash
+python3 scripts/parse_shchukin_afisha.py --all-months -o afisha.xlsx
+```
+
+Афиша отдаёт только статус («Билетов нет» / «Продажи скоро откроются»), количества
+проданных и свободных мест в ней нет. Их берёт второй скрипт.
+
+`track_intickets.py` — открывает виджет Intickets в браузере (Playwright + Chromium),
+дожидается отрисовки схемы зала на `canvas` и считает точки по цветам: серые — места
+уже проданы или заблокированы, цветные — свободные, цвет = ценовая категория.
+Каждый запуск дописывает снимок в `backend/data/ticket_history.json`, поэтому разница
+между снимками и есть покупки за период. Дашборд показывает эти данные в карточке
+«Покупка билетов: снимки Intickets».
+
+```bash
+./scripts/track_intickets.sh --limit 20        # ближайшие сеансы
+./scripts/track_intickets.sh --all-months --limit 80 --out sales.xlsx
+./scripts/track_intickets.sh --seance 77374295  # один сеанс
+```
+
+Разовая подготовка (Linux/WSL, Chromium скачивается ~130 МБ):
+
+```bash
+python3 -m venv ~/.venvs/track
+~/.venvs/track/bin/pip install playwright
+~/.venvs/track/bin/python -m playwright install chromium
+mkdir -p ~/pwlibs && cd ~/pwlibs && apt-get download libnspr4 libnss3
+for f in *.deb; do dpkg -x "$f" ~/pwlibs/root; done   # без sudo: библиотеки рядом
+```
+
+`track_intickets.sh` сам подставляет `LD_LIBRARY_PATH` и venv. Снимки удобно собирать
+по расписанию — например, cron раз в 30 минут:
+
+```cron
+*/30 * * * * /path/to/repo/scripts/track_intickets.sh --all-months --limit 80 >> /tmp/intickets.log 2>&1
+```
+
+Скрипт видит только те сеансы, где виджет реально открылся: у распроданных и у ещё
+не поступивших в продажу сеансов страница кассы приходит без iframe Intickets.
 
 ## Частые проблемы
 

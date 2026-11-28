@@ -1,4 +1,4 @@
-const COLORS = [
+const COLORS_LIGHT = [
   "#b11419",
   "#ec915c",
   "#8f5aa8",
@@ -8,6 +8,29 @@ const COLORS = [
   "#6d1f24",
   "#4a5a8f",
 ];
+
+const COLORS_DARK = [
+  "#ff5a60",
+  "#ffb178",
+  "#c48fe0",
+  "#5fd39a",
+  "#54c8dd",
+  "#e8c65e",
+  "#ff8f95",
+  "#93a5e8",
+];
+
+const COLORS = [...COLORS_LIGHT];
+
+function refreshPalette() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  const source = dark ? COLORS_DARK : COLORS_LIGHT;
+  COLORS.forEach((_, index) => {
+    COLORS[index] = source[index % source.length];
+  });
+}
+
+refreshPalette();
 
 const CHART_TYPES = [
   { value: "line", label: "Линия с маркерами" },
@@ -393,13 +416,17 @@ async function openFile(name) {
 }
 
 function showUpload(message, kind) {
+  const dashView = document.getElementById("view-dash");
   const reveal = () => {
     els.chartsView.classList.add("hidden");
+    if (dashView) dashView.classList.add("hidden");
     els.uploadView.classList.remove("hidden");
     if (message) setStatus(message, kind);
   };
 
-  if (els.chartsView.classList.contains("hidden")) {
+  const chartsHidden = els.chartsView.classList.contains("hidden");
+  const dashHidden = !dashView || dashView.classList.contains("hidden");
+  if (chartsHidden && dashHidden) {
     reveal();
     return;
   }
@@ -1229,11 +1256,18 @@ function openCharts(dataset) {
   app.dataset = dataset;
   app.merged = buildMergedSheet(dataset);
 
+  const metaText = `${dataset.sheets.length} листов · ${dataset.rows} строк`;
   els.fileLabel.textContent = dataset.filename;
-  els.fileMeta.textContent = `${dataset.sheets.length} листов · ${dataset.rows} строк`;
+  els.fileMeta.textContent = metaText;
+  const dashLabel = document.getElementById("dash-file-label");
+  const dashMeta = document.getElementById("dash-file-meta");
+  if (dashLabel) dashLabel.textContent = dataset.filename;
+  if (dashMeta) dashMeta.textContent = metaText;
 
   els.uploadView.classList.add("hidden");
   els.chartsView.classList.remove("hidden");
+  document.getElementById("view-dash")?.classList.add("hidden");
+  setActiveTab("chart");
 
   resetCharts(1);
 }
@@ -1661,10 +1695,14 @@ els.compareButton.addEventListener("click", () => {
   renderAll();
 });
 
-els.newFile.addEventListener("click", () => {
+function goToUpload() {
   showUpload();
   loadFiles();
-});
+}
+
+els.newFile.addEventListener("click", goToUpload);
+document.getElementById("dash-new-file")?.addEventListener("click", goToUpload);
+document.getElementById("dash-add-data")?.addEventListener("click", () => openAddModal());
 
 let frame = 0;
 const observer = new ResizeObserver(() => {
@@ -1721,6 +1759,8 @@ function applyTheme(theme, persist) {
   }
 
   syncThemeButtons();
+
+  if (typeof window.__onThemeChange === "function") window.__onThemeChange();
 }
 
 document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
@@ -1771,7 +1811,6 @@ function curtainOpen() {
 /* ---------- случайный портрет ---------- */
 
 const PORTRAIT_WEIGHT = 100;
-const SHCHUKIN_WEIGHT = 30;
 
 const PORTRAITS = [
   { name: "Мария Аронова", src: "/static/assets/faces/aronova.jpg", pos: "50% 20%" },
@@ -1794,12 +1833,7 @@ const PORTRAITS = [
   { name: "Альберт Филозов", src: "/static/assets/faces/filozov.jpg", pos: "50% 25%" },
   { name: "Владимир Этуш", src: "/static/assets/faces/etush.jpg", pos: "50% 15%" },
   { name: "Юрий Яковлев", src: "/static/assets/faces/yakovlev.jpg", pos: "50% 25%" },
-  {
-    name: "Борис Щукин",
-    src: "/static/assets/shchukin.jpg?v=2",
-    pos: "50% 18%",
-    weight: SHCHUKIN_WEIGHT,
-  },
+  { name: "Борис Щукин", src: "/static/assets/shchukin.jpg?v=2", pos: "50% 18%" },
 ];
 
 function pickPortrait() {
@@ -1934,14 +1968,14 @@ function renderMonthChart(rows) {
     });
   });
   rows.forEach((r, i) => {
-    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
   });
 
   svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   }));
   const monthYLabel = svgText(16, pad.top + ph / 2, "Сумма, ₽", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   });
   monthYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
   svg.appendChild(monthYLabel);
@@ -1967,12 +2001,12 @@ function renderPlaysChart(rows) {
     const y = pad.top + i * rowH;
     const w = (r.tickets / max) * pw;
     svg.appendChild(createSvg("rect", { x: pad.left, y: y + 2, width: Math.max(w, 1), height: rowH - 6, fill: COLORS[i % COLORS.length], rx: 2 }));
-    svg.appendChild(svgText(pad.left - 8, y + rowH - 6, r.name.slice(0, 32), { "text-anchor": "end", fill: "#1b1f24", "font-size": 11 }));
-    svg.appendChild(svgText(pad.left + w + 6, y + rowH - 6, formatValue(r.tickets), { fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(pad.left - 8, y + rowH - 6, r.name.slice(0, 32), { "text-anchor": "end", fill: "var(--text)", "font-size": 11 }));
+    svg.appendChild(svgText(pad.left + w + 6, y + rowH - 6, formatValue(r.tickets), { fill: "var(--muted)", "font-size": 11 }));
   });
 
   svg.appendChild(svgText(pad.left + pw / 2, height - 4, "Зрителей, чел.", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   }));
   box.appendChild(svg);
 }
@@ -2048,25 +2082,25 @@ function renderScatterChart(rows) {
   zoneLabel(pad.left + 12, pad.top + ph - 28, "КАНДИДАТЫ НА СНЯТИЕ", stats.drop, COLORS[4], "start");
 
   // оси
-  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: pad.top + ph, y2: pad.top + ph, stroke: "#d7dce5" }));
-  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + ph, stroke: "#d7dce5" }));
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: pad.top + ph, y2: pad.top + ph, stroke: "var(--grid)" }));
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + ph, stroke: "var(--grid)" }));
 
   // медианы
-  svg.appendChild(createSvg("line", { x1: sx(midX), x2: sx(midX), y1: pad.top, y2: pad.top + ph, stroke: "#b7c0cf", "stroke-dasharray": "4 4" }));
-  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: sy(midY), y2: sy(midY), stroke: "#b7c0cf", "stroke-dasharray": "4 4" }));
+  svg.appendChild(createSvg("line", { x1: sx(midX), x2: sx(midX), y1: pad.top, y2: pad.top + ph, stroke: "var(--axis)", "stroke-dasharray": "4 4" }));
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: sy(midY), y2: sy(midY), stroke: "var(--axis)", "stroke-dasharray": "4 4" }));
 
   // подписи осей
-  svg.appendChild(svgText(pad.left + pw / 2, height - 14, "Средняя выручка с показа, ₽", { "text-anchor": "middle", fill: "#6b7480", "font-size": 12 }));
-  const yLabel = svgText(20, pad.top + ph / 2, "Средняя заполняемость, %", { "text-anchor": "middle", fill: "#6b7480", "font-size": 12 });
+  svg.appendChild(svgText(pad.left + pw / 2, height - 14, "Средняя выручка с показа, ₽", { "text-anchor": "middle", fill: "var(--muted)", "font-size": 12 }));
+  const yLabel = svgText(20, pad.top + ph / 2, "Средняя заполняемость, %", { "text-anchor": "middle", fill: "var(--muted)", "font-size": 12 });
   yLabel.setAttribute("transform", `rotate(-90 20 ${pad.top + ph / 2})`);
   svg.appendChild(yLabel);
 
   // деления
   for (let i = 0; i <= 4; i += 1) {
     const vx = (maxX / 4) * i;
-    svg.appendChild(svgText(sx(vx), pad.top + ph + 18, formatValue(vx), { "text-anchor": "middle", fill: "#6b7480", "font-size": 10 }));
+    svg.appendChild(svgText(sx(vx), pad.top + ph + 18, formatValue(vx), { "text-anchor": "middle", fill: "var(--muted)", "font-size": 10 }));
     const vy = (maxY / 4) * i;
-    svg.appendChild(svgText(pad.left - 8, sy(vy) + 3, Math.round(vy) + "%", { "text-anchor": "end", fill: "#6b7480", "font-size": 10 }));
+    svg.appendChild(svgText(pad.left - 8, sy(vy) + 3, Math.round(vy) + "%", { "text-anchor": "end", fill: "var(--muted)", "font-size": 10 }));
   }
 
   // точки — без подписей, только цвет по квадранту
@@ -2081,7 +2115,7 @@ function renderScatterChart(rows) {
     const cx = sx(r.revenue_per_show);
     const cy = sy(r.avg_fill);
     const c = createSvg("circle", {
-      cx, cy, r: 6, fill: colorOf(r), opacity: 0.75, stroke: "#fff", "stroke-width": 1,
+      cx, cy, r: 6, fill: colorOf(r), opacity: 0.75, stroke: "var(--card)", "stroke-width": 1,
     });
     const t = document.createElementNS(SVG_NS, "title");
     t.textContent = `${r.name}: ${formatValue(r.revenue_per_show)} ₽/показ, ${r.avg_fill}%, ${r.shows} показов`;
@@ -2132,13 +2166,13 @@ function renderWeekdayChart(rows) {
     const x = pad.left + (pw / rows.length) * (i + 0.5);
     const h = ((r.avg_fill || 0) / max) * ph;
     svg.appendChild(createSvg("rect", { x: x - bw / 2, y: pad.top + ph - h, width: bw, height: Math.max(h, 0), fill: COLORS[i % COLORS.length], rx: 3 }));
-    svg.appendChild(svgText(x, height - 30, r.weekday, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(x, height - 30, r.weekday, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
   });
   svg.appendChild(svgText(pad.left + pw / 2, height - 8, "День недели", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   }));
   const weekdayYLabel = svgText(16, pad.top + ph / 2, "Заполняемость, %", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   });
   weekdayYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
 
@@ -2162,45 +2196,53 @@ function renderHeatmap(rows) {
 
   const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
   days.forEach((d, i) => {
-    svg.appendChild(svgText(40, 20 + i * cell + cell / 2, d, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(40, 20 + i * cell + cell / 2, d, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
     slots.forEach((s, j) => {
       const v = index.get(`${d}-${s}`);
       const intensity = v != null ? v / max : 0;
-      const fill = v != null ? `rgba(47,91,211,${0.15 + intensity * 0.75})` : "#f1f3f7";
-      svg.appendChild(createSvg("rect", { x: 60 + j * cell, y: 8 + i * cell, width: cell - 2, height: cell - 2, fill, rx: 3 }));
+      const fill = v != null ? "var(--accent)" : "var(--heat-empty)";
+      const fillOpacity = v != null ? 0.15 + intensity * 0.75 : 1;
+      svg.appendChild(createSvg("rect", { x: 60 + j * cell, y: 8 + i * cell, width: cell - 2, height: cell - 2, fill, opacity: fillOpacity, rx: 3 }));
       if (v != null) svg.appendChild(svgText(60 + j * cell + cell / 2 - 1, 8 + i * cell + cell / 2 + 4, `${v}%`, { "text-anchor": "middle", fill: "#fff", "font-size": 10 }));
     });
   });
   slots.forEach((s, j) => {
-    svg.appendChild(svgText(60 + j * cell + cell / 2 - 1, height - 8, s, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(60 + j * cell + cell / 2 - 1, height - 8, s, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
   });
   box.appendChild(svg);
 }
 
+function setActiveTab(name) {
+  document
+    .querySelectorAll(".tab")
+    .forEach((tab) => tab.classList.toggle("is-active", tab.dataset.tab === name));
+}
+
 function showDash() {
+  setActiveTab("dash");
   els.chartsView.classList.add("hidden");
   dashEls.view.classList.remove("hidden");
   if (app.dataset) loadDashboard(app.dataset.filename);
+  loadTicketSales();
 }
 
 function showCharts() {
+  setActiveTab("chart");
   dashEls.view.classList.add("hidden");
   els.chartsView.classList.remove("hidden");
 }
 
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((t) => t.classList.remove("is-active"));
-    tab.classList.add("is-active");
+    document
+      .querySelectorAll(".tab")
+      .forEach((item) => item.classList.toggle("is-active", item.dataset.tab === tab.dataset.tab));
     if (tab.dataset.tab === "dash") showDash();
     else showCharts();
   });
 });
 
-dashEls.back.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t.dataset.tab === "chart"));
-  showCharts();
-});
+
 
 /* ---------- жизненный цикл постановки (репертуар / единичные) ---------- */
 
@@ -2298,7 +2340,7 @@ function renderTimeline(box, shows, emptyText) {
       cx: x(i), cy: y(s.fill || 0),
       r: s.is_premiere ? 7 : 4,
       fill: s.is_premiere ? COLORS[1] : COLORS[0],
-      stroke: "#fff", "stroke-width": 1.5,
+      stroke: "var(--card)", "stroke-width": 1.5,
     });
     const t = document.createElementNS(SVG_NS, "title");
     t.textContent = `${s.date}: ${s.fill}% · ${s.tickets} бил. · ${formatValue(s.revenue || 0)} ₽`;
@@ -2310,14 +2352,14 @@ function renderTimeline(box, shows, emptyText) {
   shows.forEach((s, i) => {
     if (i % stride !== 0) return;
     svg.appendChild(svgText(x(i), height - 30, (s.date || "").slice(5), {
-      "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+      "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
     }));
   });
   svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Дата показа", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   }));
   const timelineYLabel = svgText(16, pad.top + ph / 2, "Заполняемость, %", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   });
   timelineYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
   svg.appendChild(timelineYLabel);
@@ -2335,3 +2377,135 @@ function planRow(label, value) {
 }
 
 boot();
+
+/* ---------- покупка билетов (снимки Intickets) ---------- */
+
+const ticketState = { data: null };
+
+function ticketChip(label, value, sub) {
+  return `<div class="ticket-chip">
+    <div class="ticket-chip__label">${escapeHtml(label)}</div>
+    <div class="ticket-chip__value">${escapeHtml(String(value ?? "—"))}</div>
+    ${sub ? `<div class="ticket-chip__sub">${escapeHtml(sub)}</div>` : ""}
+  </div>`;
+}
+
+async function loadTicketSales() {
+  const kpi = document.getElementById("ticket-kpi");
+  if (!kpi) return;
+  try {
+    const response = await fetch("/api/ticket-sales");
+    if (!response.ok) throw new Error("Не удалось загрузить снимки продаж");
+    ticketState.data = await response.json();
+    renderTicketSales();
+  } catch (error) {
+    kpi.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function renderTicketSales() {
+  const data = ticketState.data;
+  const kpi = document.getElementById("ticket-kpi");
+  const chart = document.getElementById("ticket-chart");
+  const list = document.getElementById("ticket-list");
+  if (!data || !kpi) return;
+
+  if (data.empty) {
+    kpi.innerHTML = "";
+    chart.innerHTML = "";
+    list.innerHTML = `<p class="empty">Снимков ещё нет — запустите <code>python3 scripts/track_intickets.py</code>.</p>`;
+    return;
+  }
+
+  const last = data.digest[data.digest.length - 1];
+  const bought = (data.purchases || []).reduce((sum, item) => sum + Math.max(item.purchased, 0), 0);
+  kpi.innerHTML = [
+    ticketChip("Сеансов в продаже", formatValue(last.sessions)),
+    ticketChip("Мест всего", formatValue(last.total)),
+    ticketChip("Продано", formatValue(last.sold), last.fill != null ? `${last.fill}% зала` : ""),
+    ticketChip("Свободно", formatValue(last.free)),
+    ticketChip(
+      "Куплено с прошлого снимка",
+      data.purchases.length ? formatValue(bought) : "—",
+      data.purchases.length ? "по разнице снимков" : "нужен второй снимок",
+    ),
+  ].join("");
+
+  renderTicketChart(data.digest);
+
+  const purchasedBySeance = {};
+  (data.purchases || []).forEach((item) => {
+    purchasedBySeance[String(item.seance_id)] = item.purchased;
+  });
+
+  list.innerHTML = (data.latest || [])
+    .map((row) => {
+      const fill = row.fill != null ? `${row.fill}%` : "—";
+      const boughtValue = purchasedBySeance[String(row.seance_id)];
+      const boughtBadge =
+        boughtValue != null
+          ? `<span class="ticket-list__bought ${boughtValue > 0 ? "is-up" : ""}">${boughtValue > 0 ? "+" : ""}${boughtValue}</span>`
+          : "";
+      const when = [row.date_iso, row.time].filter(Boolean).join(" ");
+      return `<div class="ticket-row">
+        <div class="ticket-row__main">
+          <div class="ticket-row__title">${escapeHtml(row.title || "Сеанс " + row.seance_id)}</div>
+          <div class="ticket-row__meta">${escapeHtml(when)}${row.venue ? " · " + escapeHtml(row.venue) : ""}</div>
+        </div>
+        <div class="ticket-row__numbers">
+          <span>${formatValue(row.sold)} / ${formatValue(row.total)}</span>
+          <span class="ticket-row__fill">${fill}</span>
+          <span class="ticket-row__free">свободно ${formatValue(row.free)}</span>
+          ${boughtBadge}
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
+function renderTicketChart(digest) {
+  const box = document.getElementById("ticket-chart");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!digest || digest.length < 2) {
+    box.innerHTML = `<p class="empty">Динамика появится после второго снимка.</p>`;
+    return;
+  }
+
+  const width = Math.max(box.clientWidth, 360);
+  const height = 220;
+  const pad = { top: 16, right: 24, bottom: 42, left: 64 };
+  const pw = width - pad.left - pad.right;
+  const ph = height - pad.top - pad.bottom;
+  const max = Math.max(...digest.map((d) => d.sold), 1);
+  const x = (i) => pad.left + (digest.length === 1 ? pw / 2 : (pw / (digest.length - 1)) * i);
+  const y = (v) => pad.top + ph - (v / max) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  svg.appendChild(createSvg("line", {
+    x1: pad.left, x2: pad.left + pw, y1: pad.top + ph, y2: pad.top + ph,
+    stroke: "var(--axis)",
+  }));
+
+  const path = digest.map((d, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(d.sold)}`).join(" ");
+  svg.appendChild(createSvg("path", { d: path, fill: "none", stroke: COLORS[0], "stroke-width": 2.5 }));
+  digest.forEach((d, i) => {
+    const circle = createSvg("circle", { cx: x(i), cy: y(d.sold), r: 4, fill: COLORS[0], stroke: "var(--card)", "stroke-width": 1.5 });
+    const title = document.createElementNS(SVG_NS, "title");
+    title.textContent = `${d.taken_at}: ${formatValue(d.sold)} из ${formatValue(d.total)}`;
+    circle.appendChild(title);
+    svg.appendChild(circle);
+    const label = String(d.taken_at || "").slice(11, 16) || String(d.taken_at || "");
+    svg.appendChild(svgText(x(i), height - 18, label, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
+  });
+
+  box.appendChild(svg);
+}
+/* ---------- реакция на смену темы ---------- */
+
+window.__onThemeChange = function () {
+  refreshPalette();
+  if (app.dataset) renderAll();
+  if (dashState.data) renderDashboard();
+  if (ticketState.data) renderTicketSales();
+};

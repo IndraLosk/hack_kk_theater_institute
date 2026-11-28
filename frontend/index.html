@@ -143,12 +143,19 @@
   
   <section id="view-dash" class="dash-view hidden">
   <header class="topbar">
-    <div>
+    <div class="topbar-file">
+      <span class="topbar-mark" aria-hidden="true">Щ</span>
       <span id="dash-file-label" class="file-title"></span>
-      <span class="file-meta muted">Аналитический дашборд</span>
+      <span id="dash-file-meta" class="file-meta muted"></span>
     </div>
     <div class="topbar-actions">
-      <button id="dash-back" class="button secondary small" type="button">К графикам</button>
+      <div class="tabs" role="tablist">
+        <button class="tab" data-tab="chart" type="button">Графики</button>
+        <button class="tab is-active" data-tab="dash" type="button">Дашборд</button>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
+      <button id="dash-add-data" class="button primary small" type="button">Добавить данные</button>
+      <button id="dash-new-file" class="button secondary small" type="button">Другой файл</button>
     </div>
   </header>
 
@@ -198,6 +205,17 @@
         <div id="single-list" class="single-list"></div>
       </section>
     </div>
+
+    <section class="dash-card" id="ticket-card">
+      <h3>Покупка билетов: снимки Intickets</h3>
+      <p class="hint muted small">
+        Скрипт <code>scripts/track_intickets.py</code> периодически снимает остатки мест по сеансам из виджета Intickets.
+        Разница между снимками — купленные билеты.
+      </p>
+      <div id="ticket-kpi" class="ticket-kpi"></div>
+      <div id="ticket-chart" class="dash-chart"></div>
+      <div id="ticket-list" class="ticket-list"></div>
+    </section>
   </div>
 	
 </section>

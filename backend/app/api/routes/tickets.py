@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi import APIRouter
+
+router = APIRouter(tags=["tickets"])
+
+HISTORY_PATH = Path(__file__).resolve().parents[3] / "data" / "ticket_history.json"
+
+
+def _load() -> dict:
+    if not HISTORY_PATH.exists():
+        return {"snapshots": []}
+    try:
+        return json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {"snapshots": []}
+
+
+def _digest(snapshot: dict) -> dict:
+    sessions = snapshot.get("sessions") or []
+    total = sum(s.get("total", 0) for s in sessions)
+    sold = sum(s.get("sold", 0) for s in sessions)
+    return {
+        "taken_at": snapshot.get("taken_at", ""),
+        "sessions": len(sessions),
+        "total": total,
+        "sold": sold,
+        "free": max(total - sold, 0),
+        "fill": round(sold / total * 100, 1) if total else None,
+    }
+
+
+@router.get("/api/ticket-sales")
+def ticket_sales():
+    history = _load()
+    snapshots = history.get("snapshots") or []
+
+    last = snapshots[-1] if snapshots else {"sessions": []}
+    latest = []
+    for session in last.get("sessions") or []:
+        total = session.get("total", 0)
+        sold = session.get("sold", 0)
+        latest.append(
+            {
+                "seance_id": session.get("seance_id"),
+                "title": session.get("title", ""),
+                "date_iso": session.get("date_iso", ""),
+                "time": session.get("time", ""),
+                "venue": session.get("venue", ""),
+                "total": total,
+                "sold": sold,
+                "free": max(total - sold, 0),
+                "fill": round(sold / total * 100, 1) if total else None,
+            }
+        )
+    latest.sort(key=lambda item: (item.get("date_iso") or "", item.get("time") or ""))
+
+    purchases = []
+    if len(snapshots) >= 2:
+        before = {str(s.get("seance_id")): s for s in snapshots[-2].get("sessions") or []}
+        for session in latest:
+            old = before.get(str(session["seance_id"]))
+            if old is None:
+                continue
+            purchased = session["sold"] - old.get("sold", session["sold"])
+            purchases.append(
+                {
+                    "seance_id": session["seance_id"],
+                    "title": session["title"],
+                    "date_iso": session["date_iso"],
+                    "time": session["time"],
+                    "sold_before": old.get("sold", 0),
+                    "sold_now": session["sold"],
+                    "purchased": purchased,
+                }
+            )
+        purchases.sort(key=lambda item: item["purchased"], reverse=True)
+
+    return {
+        "empty": not latest,
+        "history_path": str(HISTORY_PATH),
+        "digest": [_digest(s) for s in snapshots],
+        "latest": latest,
+        "purchases": purchases,
+    }
