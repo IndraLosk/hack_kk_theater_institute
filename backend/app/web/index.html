@@ -48,47 +48,21 @@
 
     <div class="workspace">
       <aside class="sidebar">
-        <h2>Период</h2>
-        <label class="field">
-          <span>С даты</span>
-          <input id="date-from" type="date">
-        </label>
-        <label class="field">
-          <span>По дату</span>
-          <input id="date-to" type="date">
-        </label>
+        <h2>Периоды</h2>
+        <div id="periods" class="periods"></div>
         <p id="range-hint" class="hint muted"></p>
-        <button id="reset-dates" class="button secondary small" type="button">Весь период</button>
+        <button id="add-chart-button" class="button secondary small" type="button">+ график</button>
+
+        <div id="compare-block" class="compare hidden">
+          <button id="compare-button" class="button primary small" type="button">Сравнить</button>
+          <div id="compare-mode-picker"></div>
+        </div>
       </aside>
 
       <main class="chart-area">
-        <div id="legend" class="legend"></div>
-        <div id="chart-box" class="chart-box"></div>
-        <p id="chart-empty" class="empty hidden">Нет числовых данных за выбранный период</p>
+        <div id="charts" class="charts"></div>
       </main>
     </div>
-
-    <footer class="bottombar">
-      <div class="field wide">
-        <span>Лист</span>
-        <div id="sheet-picker"></div>
-      </div>
-
-      <div class="field">
-        <span>Дата / ось X</span>
-        <div id="x-picker"></div>
-      </div>
-
-      <div class="field wide">
-        <span>Столбцы значений</span>
-        <div id="y-picker"></div>
-      </div>
-
-      <div class="field wide">
-        <span>Тип графика</span>
-        <div id="type-picker"></div>
-      </div>
-    </footer>
   </section>
 
   <div id="add-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">

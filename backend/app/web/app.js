@@ -23,17 +23,11 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const numberFmt = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
 const numberFmtPrecise = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
 
-const state = {
-  dataset: null,
-  sheet: "all",
-  x: 0,
-  ys: [],
-  type: "line",
-  from: "",
-  to: "",
-};
-
-let mergedSheet = null;
+const app = { dataset: null, merged: null };
+const charts = [];
+let chartSeq = 0;
+const compare = { active: false, mode: "dates" };
+let compareCard = null;
 
 const els = {
   uploadView: document.getElementById("view-upload"),
@@ -48,13 +42,12 @@ const els = {
   newFile: document.getElementById("new-file-button"),
   fileList: document.getElementById("file-list"),
   fileListEmpty: document.getElementById("file-list-empty"),
-  dateFrom: document.getElementById("date-from"),
-  dateTo: document.getElementById("date-to"),
   rangeHint: document.getElementById("range-hint"),
-  resetDates: document.getElementById("reset-dates"),
-  legend: document.getElementById("legend"),
-  chartBox: document.getElementById("chart-box"),
-  chartEmpty: document.getElementById("chart-empty"),
+  periods: document.getElementById("periods"),
+  charts: document.getElementById("charts"),
+  addChartButton: document.getElementById("add-chart-button"),
+  compareBlock: document.getElementById("compare-block"),
+  compareButton: document.getElementById("compare-button"),
   addButton: document.getElementById("add-data-button"),
   addModal: document.getElementById("add-modal"),
   addClose: document.getElementById("add-close"),
@@ -70,7 +63,7 @@ const els = {
   addStatusEl: document.getElementById("add-status"),
 };
 
-/* ---------- выпадающий список (всегда раскрывается вверх) ---------- */
+/* ---------- выпадающий список ---------- */
 
 class Picker {
   constructor(root, { multiple = false, onChange } = {}) {
@@ -195,7 +188,18 @@ class Picker {
         node.querySelector(".picker-menu")?.classList.add("hidden");
       }
     });
+
     this.root.classList.add("is-open");
+
+    const rect = this.button.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const desired = Math.min(260, this.options.length * 34 + 12);
+    const openDown = spaceBelow >= desired || spaceBelow > spaceAbove;
+
+    this.root.classList.toggle("is-down", openDown);
+    this.menu.style.maxHeight = `${Math.max(120, Math.min(260, openDown ? spaceBelow : spaceAbove))}px`;
+
     this.menu.classList.remove("hidden");
     this.button.setAttribute("aria-expanded", "true");
   }
@@ -387,21 +391,27 @@ function showUpload(message, kind) {
 function buildMergedSheet(dataset) {
   const columns = [];
   const position = new Map();
+  const keyOf = (column) => (column.type === "date" ? "Дата" : column.name);
 
   for (const sheet of dataset.sheets) {
     for (const column of sheet.columns) {
-      if (position.has(column.name)) continue;
-      position.set(column.name, columns.length);
-      columns.push({ name: column.name, type: column.type });
+      if (column.hidden) continue;
+      const key = keyOf(column);
+      if (position.has(key)) continue;
+      position.set(key, columns.length);
+      columns.push({ name: key, type: column.type });
     }
   }
 
   const rows = [];
   for (const sheet of dataset.sheets) {
-    const mapping = sheet.columns.map((column) => position.get(column.name));
+    const mapping = sheet.columns.map((column) =>
+      column.hidden ? null : position.get(keyOf(column)),
+    );
     for (const row of sheet.rows) {
       const merged = new Array(columns.length).fill(null);
       mapping.forEach((target, source) => {
+        if (target === null || target === undefined) return;
         if (row[source] !== undefined) merged[target] = row[source];
       });
       rows.push(merged);
@@ -411,107 +421,36 @@ function buildMergedSheet(dataset) {
   return { name: "Все листы", columns, rows };
 }
 
-/* ---------- экран графиков ---------- */
-
-const sheetPicker = new Picker(document.getElementById("sheet-picker"), {
-  onChange: (value) => {
-    state.sheet = value;
-    configureSheet();
-  },
-});
-
-const xPicker = new Picker(document.getElementById("x-picker"), {
-  onChange: (value) => {
-    state.x = Number(value);
-    syncDateBounds(true);
-    renderChart();
-  },
-});
-
-const yPicker = new Picker(document.getElementById("y-picker"), {
-  multiple: true,
-  onChange: (values) => {
-    state.ys = values.map(Number);
-    renderChart();
-  },
-});
-
-const typePicker = new Picker(document.getElementById("type-picker"), {
-  onChange: (value) => {
-    state.type = value;
-    renderChart();
-  },
-});
-
-typePicker.setOptions(CHART_TYPES, state.type);
-
-function currentSheet() {
-  if (!state.dataset) return null;
-  return state.sheet === "all" ? mergedSheet : state.dataset.sheets[Number(state.sheet)];
-}
+/* ---------- данные графика ---------- */
 
 function columnsWithIndexes(sheet) {
-  return sheet.columns.map((column, index) => ({
-    name: column.name,
-    type: column.type,
-    index,
-  }));
+  return sheet.columns
+    .map((column, index) => ({
+      name: column.name,
+      type: column.type,
+      hidden: Boolean(column.hidden),
+      index,
+    }))
+    .filter((column) => !column.hidden);
 }
 
-function openCharts(dataset) {
-  state.dataset = dataset;
-  mergedSheet = buildMergedSheet(dataset);
-
-  els.fileLabel.textContent = dataset.filename;
-  els.fileMeta.textContent = `${dataset.sheets.length} листов · ${dataset.rows} строк`;
-
-  sheetPicker.setOptions(
-    [
-      { value: "all", label: `Все листы (${dataset.sheets.length})` },
-      ...dataset.sheets.map((sheet, index) => ({ value: String(index), label: sheet.name })),
-    ],
-    "all",
-  );
-  state.sheet = "all";
-
-  els.uploadView.classList.add("hidden");
-  els.chartsView.classList.remove("hidden");
-
-  configureSheet();
+function columnIndex(sheet, name) {
+  if (!sheet) return -1;
+  return sheet.columns.findIndex((column) => column.name === name && !column.hidden);
 }
 
-function configureSheet() {
-  const sheet = currentSheet();
-  const columns = columnsWithIndexes(sheet);
-  const xCandidates = columns.filter((column) => column.type === "date" || column.type === "text");
-  const yCandidates = columns.filter((column) => column.type === "number");
-
-  state.x = xCandidates.length ? xCandidates[0].index : 0;
-  state.ys = yCandidates.length ? [yCandidates[0].index] : [];
-
-  xPicker.setOptions(
-    xCandidates.map((column) => ({ value: String(column.index), label: column.name })),
-    String(state.x),
-  );
-  yPicker.setOptions(
-    yCandidates.map((column) => ({ value: String(column.index), label: column.name })),
-    state.ys.map(String),
-  );
-
-  state.from = "";
-  state.to = "";
-  syncDateBounds(true);
-  renderChart();
+function chartSheet(chart) {
+  if (!app.dataset) return null;
+  return chart.sheet === "all" ? app.merged : app.dataset.sheets[Number(chart.sheet)];
 }
 
-function dateRange() {
-  const sheet = currentSheet();
-  if (!sheet || sheet.columns[state.x]?.type !== "date") return null;
+function dateRangeFor(sheet, xIndex) {
+  if (!sheet || xIndex < 0 || sheet.columns[xIndex]?.type !== "date") return null;
 
   let min = null;
   let max = null;
   for (const row of sheet.rows) {
-    const value = row[state.x];
+    const value = row[xIndex];
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
     const day = value.slice(0, 10);
     if (!min || day < min) min = day;
@@ -521,70 +460,40 @@ function dateRange() {
   return min && max ? { min, max } : null;
 }
 
-function syncDateBounds(reset) {
-  const sheet = currentSheet();
-  const isDate = sheet?.columns[state.x]?.type === "date";
-  const range = dateRange();
+function buildSeries(sheet, xIndex, yIndexes, from, to) {
+  if (!sheet || xIndex < 0) return { series: [], keys: [], xIsDate: false };
 
-  els.dateFrom.disabled = !isDate;
-  els.dateTo.disabled = !isDate;
-  els.resetDates.disabled = !isDate;
+  const xIsDate = sheet.columns[xIndex]?.type === "date";
 
-  if (!range) {
-    state.from = "";
-    state.to = "";
-    els.dateFrom.value = "";
-    els.dateTo.value = "";
-    els.rangeHint.textContent = isDate
-      ? "В этом столбце нет дат"
-      : "Ось X — текстовые значения, фильтр по дате недоступен";
-    return;
-  }
-
-  for (const input of [els.dateFrom, els.dateTo]) {
-    input.min = range.min;
-    input.max = range.max;
-  }
-
-  if (reset || !state.from || state.from < range.min || state.from > range.max) {
-    state.from = range.min;
-  }
-  if (reset || !state.to || state.to < range.min || state.to > range.max) {
-    state.to = range.max;
-  }
-
-  els.dateFrom.value = state.from;
-  els.dateTo.value = state.to;
-  els.rangeHint.textContent = `Доступно: ${formatDay(range.min)} — ${formatDay(range.max)}`;
-}
-
-/* ---------- данные для графика ---------- */
-
-function buildSeries() {
-  const sheet = currentSheet();
-  if (!sheet) return { series: [], keys: [], xIsDate: false };
-
-  const xIsDate = sheet.columns[state.x]?.type === "date";
-
-  const series = state.ys.map((yIndex, order) => {
+  const series = yIndexes.map((yIndex, order) => {
+    const column = sheet.columns[yIndex];
+    const numeric = column.type === "number";
     const buckets = new Map();
 
     for (const row of sheet.rows) {
-      const rawX = row[state.x];
+      const rawX = row[xIndex];
       const value = row[yIndex];
 
       if (rawX === null || rawX === undefined || rawX === "") continue;
-      if (typeof value !== "number" || Number.isNaN(value)) continue;
+
+      let amount;
+      if (numeric) {
+        if (typeof value !== "number" || Number.isNaN(value)) continue;
+        amount = value;
+      } else {
+        if (value === null || value === undefined || value === "") continue;
+        amount = 1;
+      }
 
       const key = xIsDate ? String(rawX).slice(0, 10) : String(rawX);
-      if (xIsDate && state.from && key < state.from) continue;
-      if (xIsDate && state.to && key > state.to) continue;
+      if (xIsDate && from && key < from) continue;
+      if (xIsDate && to && key > to) continue;
 
-      buckets.set(key, (buckets.get(key) || 0) + value);
+      buckets.set(key, (buckets.get(key) || 0) + amount);
     }
 
     return {
-      name: sheet.columns[yIndex].name,
+      name: numeric ? column.name : `${column.name} · кол-во`,
       color: COLORS[order % COLORS.length],
       buckets,
     };
@@ -612,6 +521,18 @@ function buildSeries() {
         .map((key) => ({ key, value: item.buckets.get(key) })),
     })),
   };
+}
+
+function chartSeries(chart) {
+  const sheet = chartSheet(chart);
+  if (!sheet) return { series: [], keys: [], xIsDate: false };
+
+  const xIndex = columnIndex(sheet, chart.xName);
+  const yIndexes = chart.yNames
+    .map((name) => columnIndex(sheet, name))
+    .filter((index) => index >= 0);
+
+  return buildSeries(sheet, xIndex, yIndexes, chart.from, chart.to);
 }
 
 /* ---------- отрисовка ---------- */
@@ -695,24 +616,23 @@ function marker(x, y, color, label, value) {
   return circle;
 }
 
-function renderLegend(series) {
-  els.legend.innerHTML = series
-    .map(
-      (item) =>
-        `<span class="legend-item"><span class="legend-swatch" style="background:${item.color}"></span>${escapeHtml(item.name)}</span>`,
-    )
+function renderLegend(container, series) {
+  container.innerHTML = series
+    .map((item) => {
+      const swatch = item.dashed
+        ? `background:#fff;border:2px dashed ${item.color}`
+        : `background:${item.color}`;
+      return `<span class="legend-item"><span class="legend-swatch" style="${swatch}"></span>${escapeHtml(item.name)}</span>`;
+    })
     .join("");
 }
 
-function renderChart() {
-  const box = els.chartBox;
+function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = false, type = "line" }) {
   box.innerHTML = "";
-
-  const { series, keys, xIsDate } = buildSeries();
-  renderLegend(series);
+  renderLegend(legendEl, series);
 
   const hasData = series.some((item) => item.points.length > 0);
-  els.chartEmpty.classList.toggle("hidden", hasData);
+  emptyEl.classList.toggle("hidden", hasData);
   if (!hasData) return;
 
   const width = Math.max(box.clientWidth, 360);
@@ -772,11 +692,16 @@ function renderChart() {
 
   for (const index of pickTicks(keys.length)) {
     svg.appendChild(
-      svgText(xAt(index), padding.top + plotHeight + 22, shortLabel(keys[index], xIsDate, withYear), {
-        "text-anchor": "middle",
-        fill: "#6b7480",
-        "font-size": 11,
-      }),
+      svgText(
+        xAt(index),
+        padding.top + plotHeight + 22,
+        isDay ? keys[index] : shortLabel(keys[index], xIsDate, withYear),
+        {
+          "text-anchor": "middle",
+          fill: "#6b7480",
+          "font-size": 11,
+        },
+      ),
     );
   }
 
@@ -794,7 +719,7 @@ function renderChart() {
 
     const label = (key) => (xIsDate ? formatDay(key) : key);
 
-    if (state.type === "bar") {
+    if (type === "bar") {
       const groupWidth = plotWidth / Math.max(keys.length, 1);
       const barWidth = Math.max(1.5, Math.min(26, (groupWidth * 0.62) / series.length));
 
@@ -819,7 +744,7 @@ function renderChart() {
       return;
     }
 
-    if (state.type === "area") {
+    if (type === "area") {
       const path = linePath(points);
       svg.appendChild(
         createSvg("path", {
@@ -831,9 +756,8 @@ function renderChart() {
       );
     }
 
-    if (state.type !== "scatter") {
-      const path =
-        state.type === "spline" ? splinePath(points) : state.type === "step" ? stepPath(points) : linePath(points);
+    if (type !== "scatter") {
+      const path = type === "spline" ? splinePath(points) : type === "step" ? stepPath(points) : linePath(points);
 
       svg.appendChild(
         createSvg("path", {
@@ -843,6 +767,7 @@ function renderChart() {
           "stroke-width": 2,
           "stroke-linejoin": "round",
           "stroke-linecap": "round",
+          ...(item.dashed ? { "stroke-dasharray": "6 4" } : {}),
         }),
       );
     }
@@ -851,12 +776,458 @@ function renderChart() {
     points.forEach((point) => {
       const circle = marker(point.x, point.y, item.color, label(point.key), point.value);
       circle.setAttribute("r", radius);
+      if (item.dashed) {
+        circle.setAttribute("fill", "#fff");
+        circle.setAttribute("stroke", item.color);
+        circle.setAttribute("stroke-width", 2);
+      }
       svg.appendChild(circle);
     });
   });
 
   box.appendChild(svg);
 }
+
+/* ---------- графики ---------- */
+
+function chartDefaults() {
+  const last = charts[charts.length - 1];
+  if (last) {
+    return { sheet: last.sheet, xName: last.xName, yNames: [...last.yNames], type: last.type };
+  }
+
+  const sheet = app.merged;
+  const columns = columnsWithIndexes(sheet);
+  const x = columns.find((column) => column.type === "date") ?? columns[0];
+  const y =
+    columns.find((column) => column.type === "number" && column.name !== x?.name) ??
+    columns.find((column) => column.name !== x?.name);
+
+  return { sheet: "all", xName: x?.name ?? "", yNames: y ? [y.name] : [], type: "line" };
+}
+
+function reloadChartOptions(chart) {
+  const sheetOptions = [
+    { value: "all", label: `Все листы (${app.dataset.sheets.length})` },
+    ...app.dataset.sheets.map((sheet, index) => ({ value: String(index), label: sheet.name })),
+  ];
+  chart.sheetPicker.setOptions(sheetOptions, chart.sheet);
+
+  const sheet = chartSheet(chart);
+  const columns = columnsWithIndexes(sheet);
+  const names = columns.map((column) => column.name);
+  const numeric = columns
+    .filter((column) => column.type === "number")
+    .map((column) => column.name);
+
+  const defaultX = columns.find((column) => column.type === "date")?.name ?? names[0] ?? "";
+  if (!names.includes(chart.xName)) chart.xName = defaultX;
+
+  chart.yNames = chart.yNames.filter((name) => names.includes(name) && name !== chart.xName);
+
+  const xOptions = columns.filter((column) => !chart.yNames.includes(column.name));
+  if (!xOptions.some((column) => column.name === chart.xName)) {
+    chart.xName = xOptions[0]?.name ?? "";
+  }
+
+  if (!chart.yNames.length) {
+    const fallback =
+      numeric.find((name) => name !== chart.xName) ??
+      names.find((name) => name !== chart.xName);
+    if (fallback) chart.yNames = [fallback];
+  }
+
+  const yOptions = columns.filter((column) => column.name !== chart.xName);
+
+  chart.xPicker.setOptions(
+    xOptions.map((column) => ({ value: column.name, label: column.name })),
+    chart.xName,
+  );
+  chart.yPicker.setOptions(
+    yOptions.map((column) => ({ value: column.name, label: column.name })),
+    chart.yNames,
+  );
+
+  chart.typePicker.setOptions(CHART_TYPES, chart.type);
+}
+
+function syncChartBounds(chart, reset) {
+  const sheet = chartSheet(chart);
+  const xIndex = columnIndex(sheet, chart.xName);
+  const isDate = sheet?.columns[xIndex]?.type === "date";
+  const range = isDate ? dateRangeFor(sheet, xIndex) : null;
+
+  chart.fromInput.disabled = !isDate;
+  chart.toInput.disabled = !isDate;
+
+  if (!range) {
+    chart.from = "";
+    chart.to = "";
+    chart.fromInput.value = "";
+    chart.toInput.value = "";
+    return;
+  }
+
+  for (const input of [chart.fromInput, chart.toInput]) {
+    input.min = range.min;
+    input.max = range.max;
+  }
+
+  if (reset || !chart.from || chart.from < range.min || chart.from > range.max) {
+    chart.from = range.min;
+  }
+  if (reset || !chart.to || chart.to < range.min || chart.to > range.max) {
+    chart.to = range.max;
+  }
+  if (chart.from > chart.to) {
+    chart.from = range.min;
+    chart.to = range.max;
+  }
+
+  chart.fromInput.value = chart.from;
+  chart.toInput.value = chart.to;
+}
+
+function addChart(settings) {
+  chartSeq += 1;
+  const base = settings || chartDefaults();
+
+  const card = document.createElement("section");
+  card.className = "chart-card";
+  card.innerHTML = `
+    <header class="chart-head">
+      <span class="chart-title"></span>
+      <button class="icon-button chart-remove" type="button" aria-label="Убрать график">&times;</button>
+    </header>
+    <div class="legend"></div>
+    <div class="chart-box"></div>
+    <p class="empty hidden">Нет числовых данных за выбранный период</p>
+    <div class="chart-settings">
+      <div class="field"><span>Лист</span><div data-role="sheet"></div></div>
+      <div class="field"><span>Ось X</span><div data-role="x"></div></div>
+      <div class="field"><span>Ось Y</span><div data-role="y"></div></div>
+      <div class="field"><span>Тип</span><div data-role="type"></div></div>
+    </div>`;
+  els.charts.appendChild(card);
+
+  const block = document.createElement("div");
+  block.className = "period";
+  block.innerHTML = `
+    <div class="period-head"><span>График ${charts.length + 1}</span></div>
+    <label class="field"><span>С</span><input type="date" data-kind="from"></label>
+    <label class="field"><span>По</span><input type="date" data-kind="to"></label>`;
+  els.periods.appendChild(block);
+
+  const chart = {
+    id: chartSeq,
+    from: "",
+    to: "",
+    sheet: base.sheet,
+    xName: base.xName,
+    yNames: [...base.yNames],
+    type: base.type,
+    card,
+    block,
+    title: card.querySelector(".chart-title"),
+    legend: card.querySelector(".legend"),
+    box: card.querySelector(".chart-box"),
+    empty: card.querySelector(".empty"),
+    fromInput: block.querySelector('input[data-kind="from"]'),
+    toInput: block.querySelector('input[data-kind="to"]'),
+  };
+
+  chart.sheetPicker = new Picker(card.querySelector('[data-role="sheet"]'), {
+    onChange: (value) => {
+      chart.sheet = value;
+      reloadChartOptions(chart);
+      syncChartBounds(chart, false);
+      renderAll();
+    },
+  });
+
+  chart.xPicker = new Picker(card.querySelector('[data-role="x"]'), {
+    onChange: (value) => {
+      chart.xName = value;
+      chart.yNames = chart.yNames.filter((name) => name !== value);
+      reloadChartOptions(chart);
+      syncChartBounds(chart, false);
+      renderAll();
+    },
+  });
+
+  chart.yPicker = new Picker(card.querySelector('[data-role="y"]'), {
+    multiple: true,
+    onChange: (values) => {
+      chart.yNames = values;
+      reloadChartOptions(chart);
+      syncChartBounds(chart, false);
+      renderAll();
+    },
+  });
+
+  chart.typePicker = new Picker(card.querySelector('[data-role="type"]'), {
+    onChange: (value) => {
+      chart.type = value;
+      renderAll();
+    },
+  });
+
+  chart.fromInput.addEventListener("change", () => {
+    chart.from = chart.fromInput.value;
+    if (chart.from && chart.to && chart.from > chart.to) {
+      chart.to = chart.from;
+      chart.toInput.value = chart.to;
+    }
+    renderAll();
+  });
+
+  chart.toInput.addEventListener("change", () => {
+    chart.to = chart.toInput.value;
+    if (chart.from && chart.to && chart.from > chart.to) {
+      chart.from = chart.to;
+      chart.fromInput.value = chart.from;
+    }
+    renderAll();
+  });
+
+  card.querySelector(".chart-remove").addEventListener("click", () => removeChart(chart.id));
+
+  charts.push(chart);
+  reloadChartOptions(chart);
+  syncChartBounds(chart, true);
+  syncCompareUi();
+  renderAll();
+
+  return chart;
+}
+
+function removeChart(id) {
+  if (charts.length <= 1) return;
+
+  const index = charts.findIndex((chart) => chart.id === id);
+  if (index < 0) return;
+
+  charts[index].card.remove();
+  charts[index].block.remove();
+  charts.splice(index, 1);
+
+  charts.forEach((chart, position) => {
+    chart.block.querySelector(".period-head span").textContent = `График ${position + 1}`;
+  });
+
+  syncCompareUi();
+  renderAll();
+}
+
+function resetCharts(count) {
+  charts.length = 0;
+  els.charts.innerHTML = "";
+  els.periods.innerHTML = "";
+  compareCard = null;
+  compare.active = false;
+
+  for (let index = 0; index < count; index += 1) addChart();
+  syncCompareUi();
+}
+
+function drawChart(chart) {
+  const { series, keys, xIsDate } = chartSeries(chart);
+
+  chart.title.textContent =
+    chart.from && chart.to
+      ? `${formatDay(chart.from)} — ${formatDay(chart.to)}`
+      : chartSheet(chart)?.name ?? "";
+
+  paintChart({
+    box: chart.box,
+    legendEl: chart.legend,
+    emptyEl: chart.empty,
+    series,
+    keys,
+    xIsDate,
+    type: chart.type,
+  });
+}
+
+function updateRangeHint() {
+  const chart = charts[0];
+  if (!chart) return;
+
+  const sheet = chartSheet(chart);
+  const xIndex = columnIndex(sheet, chart.xName);
+  const isDate = sheet?.columns[xIndex]?.type === "date";
+  const range = isDate ? dateRangeFor(sheet, xIndex) : null;
+
+  if (!isDate) {
+    els.rangeHint.textContent = "Ось X — текстовые значения, фильтр по дате недоступен";
+    return;
+  }
+
+  els.rangeHint.textContent = range
+    ? `Доступно: ${formatDay(range.min)} — ${formatDay(range.max)}`
+    : "В этом столбце нет дат";
+}
+
+function renderAll() {
+  const comparing = compare.active && charts.length > 1;
+
+  if (compareCard) compareCard.card.classList.add("hidden");
+
+  for (const chart of charts) {
+    chart.card.classList.toggle("hidden", comparing);
+    if (!comparing) drawChart(chart);
+  }
+
+  updateRangeHint();
+
+  if (!comparing) return;
+
+  const card = ensureCompareCard();
+  card.card.classList.remove("hidden");
+  renderCompare();
+}
+
+function periodLabel(chart) {
+  return chart.from && chart.to ? `${formatDay(chart.from)}–${formatDay(chart.to)}` : "";
+}
+
+function compareSeries() {
+  const built = charts.slice(0, 2).map((chart) => ({ chart, data: chartSeries(chart) }));
+
+  if (compare.mode === "dates") {
+    const keys = [];
+    const seen = new Set();
+
+    for (const item of built) {
+      for (const key of item.data.keys) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        keys.push(key);
+      }
+    }
+
+    const allDates = built.every((item) => item.data.xIsDate);
+    if (allDates) keys.sort((a, b) => a.localeCompare(b));
+
+    const series = [];
+    built.forEach((item, chartIndex) => {
+      item.data.series.forEach((entry, seriesIndex) => {
+        series.push({
+          name: `${entry.name} · ${periodLabel(item.chart)}`,
+          color: COLORS[(seriesIndex * 2 + chartIndex) % COLORS.length],
+          dashed: chartIndex === 1,
+          points: entry.points,
+        });
+      });
+    });
+
+    return { series, keys, xIsDate: allDates, isDay: false };
+  }
+
+  const series = [];
+  let longest = 0;
+
+  built.forEach((item, chartIndex) => {
+    item.data.series.forEach((entry, seriesIndex) => {
+      longest = Math.max(longest, entry.points.length);
+      series.push({
+        name: `${entry.name} · ${periodLabel(item.chart)}`,
+        color: COLORS[(seriesIndex * 2 + chartIndex) % COLORS.length],
+        dashed: chartIndex === 1,
+        points: entry.points.map((point, index) => ({ key: String(index + 1), value: point.value })),
+      });
+    });
+  });
+
+  return {
+    series,
+    keys: Array.from({ length: longest }, (_, index) => String(index + 1)),
+    xIsDate: false,
+    isDay: true,
+  };
+}
+
+function ensureCompareCard() {
+  if (compareCard) return compareCard;
+
+  const card = document.createElement("section");
+  card.className = "chart-card is-compare";
+  card.innerHTML = `
+    <header class="chart-head"><span class="chart-title"></span></header>
+    <p class="hint muted small">Оси и столбцы берутся из настроек графика 1 и графика 2</p>
+    <div class="legend"></div>
+    <div class="chart-box"></div>
+    <p class="empty hidden">Нет данных для сравнения</p>`;
+  els.charts.appendChild(card);
+
+  compareCard = {
+    card,
+    title: card.querySelector(".chart-title"),
+    legend: card.querySelector(".legend"),
+    box: card.querySelector(".chart-box"),
+    empty: card.querySelector(".empty"),
+  };
+
+  return compareCard;
+}
+
+function renderCompare() {
+  const card = ensureCompareCard();
+  const { series, keys, xIsDate, isDay } = compareSeries();
+
+  card.title.textContent =
+    compare.mode === "day" ? "Сравнение по дням периода" : "Сравнение по датам";
+
+  paintChart({
+    box: card.box,
+    legendEl: card.legend,
+    emptyEl: card.empty,
+    series,
+    keys,
+    xIsDate,
+    isDay,
+    type: charts[0]?.type ?? "line",
+  });
+}
+
+function syncCompareUi() {
+  const canCompare = charts.length > 1;
+  els.compareBlock.classList.toggle("hidden", !canCompare);
+
+  if (!canCompare) compare.active = false;
+
+  els.compareButton.textContent = compare.active ? "Раздельно" : "Сравнить";
+  els.compareButton.classList.toggle("primary", !compare.active);
+  els.compareButton.classList.toggle("secondary", compare.active);
+}
+
+function openCharts(dataset) {
+  app.dataset = dataset;
+  app.merged = buildMergedSheet(dataset);
+
+  els.fileLabel.textContent = dataset.filename;
+  els.fileMeta.textContent = `${dataset.sheets.length} листов · ${dataset.rows} строк`;
+
+  els.uploadView.classList.add("hidden");
+  els.chartsView.classList.remove("hidden");
+
+  resetCharts(1);
+}
+
+const compareModePicker = new Picker(document.getElementById("compare-mode-picker"), {
+  onChange: (value) => {
+    compare.mode = value;
+    if (compare.active) renderAll();
+  },
+});
+
+compareModePicker.setOptions(
+  [
+    { value: "dates", label: "По датам" },
+    { value: "day", label: "По дню периода" },
+  ],
+  compare.mode,
+);
 
 /* ---------- добавление данных ---------- */
 
@@ -868,7 +1239,7 @@ const addSheetPicker = new Picker(document.getElementById("add-sheet-picker"), {
   onChange: () => renderAddColumns(),
 });
 
-const addState = { dataset: null, file: null };
+const addState = { dataset: null, file: null, customStructure: false };
 
 function setAddStatus(text, kind) {
   els.addStatusEl.textContent = text;
@@ -879,6 +1250,7 @@ function openAddModal() {
   els.addModal.classList.remove("hidden");
   els.addSave.disabled = false;
   els.addSheetName.value = "";
+  addState.customStructure = false;
   setAddStatus("");
   refreshAddFiles();
 }
@@ -900,7 +1272,7 @@ async function refreshAddFiles(preferred) {
 
     els.addFileHint.textContent = "";
     const names = files.map((file) => file.name);
-    const current = preferred || state.dataset?.filename || names[0];
+    const current = preferred || app.dataset?.filename || names[0];
     addFilePicker.setOptions(
       names.map((name) => ({ value: name, label: name })),
       current,
@@ -934,6 +1306,36 @@ async function loadAddFile(name) {
   }
 }
 
+function smallButton(text, onClick, extraClass) {
+  const node = document.createElement("button");
+  node.type = "button";
+  node.className = "button secondary small" + (extraClass ? " " + extraClass : "");
+  node.textContent = text;
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function columnRow(name) {
+  const row = document.createElement("div");
+  row.className = "add-row";
+
+  const label = document.createElement("span");
+  label.className = "add-col-name";
+  label.textContent = name;
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "—";
+  input.dataset.column = name;
+
+  row.append(label, input);
+  return row;
+}
+
+function isManualStructure() {
+  return addSheetPicker.value === "new" && addState.customStructure;
+}
+
 function addColumnPair(name = "", value = "") {
   const row = document.createElement("div");
   row.className = "add-row";
@@ -958,48 +1360,56 @@ function addColumnPair(name = "", value = "") {
 
 function renderAddColumns() {
   const isNew = addSheetPicker.value === "new";
+  const manual = isManualStructure();
+
   els.addSheetNameField.classList.toggle("hidden", !isNew);
-  els.addColumnsTitle.textContent = isNew ? "Столбцы нового листа" : "Значения по столбцам";
+  els.addColumnsTitle.textContent = manual ? "Столбцы нового листа" : "Значения по столбцам";
   els.addColumns.innerHTML = "";
 
-  if (isNew) {
+  if (manual) {
     addColumnPair();
     addColumnPair();
 
-    const addButton = document.createElement("button");
-    addButton.type = "button";
-    addButton.className = "button secondary small";
-    addButton.textContent = "+ столбец";
-    addButton.addEventListener("click", () => addColumnPair());
-    els.addColumns.appendChild(addButton);
+    els.addColumns.appendChild(smallButton("+ столбец", () => addColumnPair()));
+    els.addColumns.appendChild(
+      smallButton(
+        "Обычные столбцы",
+        () => {
+          addState.customStructure = false;
+          renderAddColumns();
+        },
+        "link",
+      ),
+    );
     return;
   }
 
-  const sheet = addState.dataset?.sheets[Number(addSheetPicker.value)];
-  if (!sheet) return;
+  const columns = (
+    isNew
+      ? addState.dataset
+        ? buildMergedSheet(addState.dataset).columns
+        : []
+      : addState.dataset?.sheets[Number(addSheetPicker.value)]?.columns ?? []
+  ).filter((column) => !column.hidden);
 
-  for (const column of sheet.columns) {
-    const row = document.createElement("div");
-    row.className = "add-row";
+  for (const column of columns) {
+    els.addColumns.appendChild(columnRow(column.name));
+  }
 
-    const label = document.createElement("span");
-    label.className = "add-col-name";
-    label.textContent = column.name;
-
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = "—";
-    input.dataset.column = column.name;
-
-    row.append(label, input);
-    els.addColumns.appendChild(row);
+  if (isNew) {
+    els.addColumns.appendChild(
+      smallButton("Новая структура таблицы", () => {
+        addState.customStructure = true;
+        renderAddColumns();
+      }),
+    );
   }
 }
 
 function collectAddColumns() {
   const columns = [];
 
-  if (addSheetPicker.value === "new") {
+  if (isManualStructure()) {
     for (const row of els.addColumns.querySelectorAll(".add-row")) {
       const name = row.querySelector(".add-new-name").value.trim();
       const value = row.querySelector(".add-new-value").value;
@@ -1072,13 +1482,18 @@ async function afterSave(file, sheet) {
 
   const index = dataset.sheets.findIndex((item) => item.name === sheet);
   if (index >= 0) {
-    state.sheet = String(index);
-    sheetPicker.setValue(String(index));
-    configureSheet();
+    for (const chart of charts) {
+      chart.sheet = String(index);
+      reloadChartOptions(chart);
+      syncChartBounds(chart, true);
+    }
+    renderAll();
   }
 
   await loadFiles();
 }
+
+/* ---------- события ---------- */
 
 els.addButton.addEventListener("click", openAddModal);
 els.addClose.addEventListener("click", closeAddModal);
@@ -1118,29 +1533,15 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !els.addModal.classList.contains("hidden")) closeAddModal();
 });
 
-/* ---------- события ---------- */
-
-els.dateFrom.addEventListener("change", () => {
-  state.from = els.dateFrom.value;
-  if (state.from && state.to && state.from > state.to) {
-    state.to = state.from;
-    els.dateTo.value = state.to;
-  }
-  renderChart();
+els.addChartButton.addEventListener("click", () => {
+  addChart();
 });
 
-els.dateTo.addEventListener("change", () => {
-  state.to = els.dateTo.value;
-  if (state.from && state.to && state.from > state.to) {
-    state.from = state.to;
-    els.dateFrom.value = state.from;
-  }
-  renderChart();
-});
-
-els.resetDates.addEventListener("click", () => {
-  syncDateBounds(true);
-  renderChart();
+els.compareButton.addEventListener("click", () => {
+  if (charts.length < 2) return;
+  compare.active = !compare.active;
+  syncCompareUi();
+  renderAll();
 });
 
 els.newFile.addEventListener("click", () => {
@@ -1152,10 +1553,10 @@ let frame = 0;
 const observer = new ResizeObserver(() => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
-    if (!els.chartsView.classList.contains("hidden")) renderChart();
+    if (!els.chartsView.classList.contains("hidden")) renderAll();
   });
 });
-observer.observe(els.chartBox);
+observer.observe(els.charts);
 
 /* ---------- старт ---------- */
 

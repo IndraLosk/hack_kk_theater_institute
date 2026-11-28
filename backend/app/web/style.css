@@ -65,6 +65,17 @@ body {
   border-radius: 8px;
 }
 
+.button.link {
+  align-self: flex-start;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--accent);
+  background: none;
+  border: 0;
+}
+
+.button.link:hover { color: var(--accent-hover); text-decoration: underline; }
+
 select,
 input[type="date"] {
   width: 100%;
@@ -277,10 +288,7 @@ input[type="file"] { display: none; }
 
 .modal-upload input[type="file"] { display: none; }
 
-.modal-body .picker-menu {
-  top: calc(100% + 6px);
-  bottom: auto;
-}
+.modal-body { overflow-y: auto; }
 
 .small { font-size: 12px; }
 
@@ -368,25 +376,102 @@ input[type="file"] { display: none; }
 
 .chart-box svg { display: block; width: 100%; height: 100%; }
 
+/* ---------- несколько графиков ---------- */
+
+.charts {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.chart-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.chart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-card .legend { min-height: 18px; margin-bottom: 6px; }
+
+.chart-card .chart-box { flex: 1; min-height: 220px; }
+
+.periods {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.period {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.period:last-child { padding-bottom: 0; border-bottom: 0; }
+
+.period-head {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chart-card.is-compare { grid-column: 1 / -1; }
+
 .empty {
   margin: 12px 0 0;
   font-size: 14px;
   color: var(--muted);
 }
 
-.bottombar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 14px 20px;
-  background: var(--card);
+.chart-settings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
 }
 
-.bottombar .field { width: 200px; }
+.chart-settings .field { font-size: 11px; gap: 4px; }
 
-.bottombar .field.wide { width: 230px; }
+.chart-settings .picker-button { padding: 6px 7px; font-size: 12px; }
+
+@media (max-width: 760px) {
+  .chart-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---------- свои выпадающие списки ---------- */
 
@@ -437,6 +522,11 @@ input[type="file"] { display: none; }
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(20, 30, 50, 0.14);
+}
+
+.picker.is-down .picker-menu {
+  top: calc(100% + 6px);
+  bottom: auto;
 }
 
 .picker-option {

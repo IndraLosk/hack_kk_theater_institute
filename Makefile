@@ -33,4 +33,4 @@ check:
 	$(PYTHON) -m compileall -q $(APP_DIR)
 
 clean:
-	rm -rf $(VENV) $(APP_DIR)/app/__pycache__ $(APP_DIR)/app/*/__pycache__
+	rm -rf $(APP_DIR)/app/__pycache__ $(APP_DIR)/app/*/__pycache__
