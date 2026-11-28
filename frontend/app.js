@@ -1977,11 +1977,14 @@ function renderMonthChart(rows) {
       svg.appendChild(c);
     });
   });
+  const labelStep = Math.max(1, Math.ceil(rows.length / Math.max(4, Math.floor(pw / 64))));
   rows.forEach((r, i) => {
-    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
+    if (i % labelStep !== 0) return;
+    const label = /^\d{4}-\d{2}$/.test(r.month) ? `${r.month.slice(5)}.${r.month.slice(2, 4)}` : r.month;
+    svg.appendChild(svgText(x(i), height - 24, label, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
   });
 
-  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", {
+  svg.appendChild(svgText(pad.left + pw / 2, height - 6, "Месяц", {
     "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
   }));
   const monthYLabel = svgText(16, pad.top + ph / 2, "Сумма, ₽", {
