@@ -2424,6 +2424,7 @@ function renderTicketSales() {
     kpi.innerHTML = "";
     chart.innerHTML = "";
     list.innerHTML = `<p class="empty">Снимков ещё нет — запустите <code>python3 scripts/track_intickets.py</code>.</p>`;
+    renderUpcoming();
     return;
   }
 
@@ -2442,6 +2443,7 @@ function renderTicketSales() {
   ].join("");
 
   renderTicketChart(data.digest);
+  renderUpcoming();
 
   const purchasedBySeance = {};
   (data.purchases || []).forEach((item) => {
@@ -2473,6 +2475,81 @@ function renderTicketSales() {
     .join("");
 }
 
+
+/* ---------- ближайшие события: выкуп зала ---------- */
+
+const upcomingState = { limit: 10 };
+
+function upcomingDate(value) {
+  const [year, month, day] = String(value || "").split("-");
+  return day ? `${day}.${month}` : String(value || "");
+}
+
+function formatFillPercent(fill) {
+  const value = Math.max(0, Math.min(100, Number(fill) || 0));
+  const text = value.toFixed(1).replace(".", ",");
+  return `${text.endsWith(",0") ? text.slice(0, -2) : text}%`;
+}
+
+function renderUpcoming() {
+  const box = document.getElementById("upcoming-bars");
+  const controls = document.getElementById("upcoming-controls");
+  if (!box || !controls) return;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const sessions = (ticketState.data?.latest || [])
+    .filter((row) => row.date_iso && row.date_iso >= today)
+    .sort((a, b) => `${a.date_iso} ${a.time}`.localeCompare(`${b.date_iso} ${b.time}`));
+
+  if (!sessions.length) {
+    controls.innerHTML = "";
+    box.innerHTML = `<p class="empty">Ближайших сеансов в снимках нет — запустите <code>scripts/track_intickets.sh</code>.</p>`;
+    return;
+  }
+
+  const limits = [
+    { value: 10, label: "10" },
+    { value: 20, label: "20" },
+    { value: 0, label: "все" },
+  ];
+
+  controls.innerHTML =
+    `<span class="upcoming-controls__label">Показать</span>` +
+    limits
+      .map(
+        (item) =>
+          `<button type="button" class="upcoming-tab ${upcomingState.limit === item.value ? "is-active" : ""}" data-limit="${item.value}">${item.label}</button>`,
+      )
+      .join("") +
+    `<span class="upcoming-controls__count">в продаже: ${sessions.length}</span>`;
+
+  controls.querySelectorAll("[data-limit]").forEach((button) => {
+    button.addEventListener("click", () => {
+      upcomingState.limit = Number(button.dataset.limit);
+      renderUpcoming();
+    });
+  });
+
+  const shown = upcomingState.limit ? sessions.slice(0, upcomingState.limit) : sessions;
+
+  box.innerHTML = shown
+    .map((row) => {
+      const fill = Math.max(0, Math.min(100, Number(row.fill) || 0));
+      const trophy = fill >= 99.95 ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
+      return `<div class="upcoming-row">
+        <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
+        <div class="upcoming-body">
+          <div class="upcoming-head">
+            <span class="upcoming-title">${escapeHtml(row.title || "Сеанс")}</span>
+            <span class="upcoming-fill">${escapeHtml(formatFillPercent(fill))}</span>
+            ${trophy}
+          </div>
+          <div class="upcoming-bar"><span style="width:${fill}%"></span></div>
+        </div>
+      </div>`;
+    })
+    .join("");
+}
 function renderTicketChart(digest) {
   const box = document.getElementById("ticket-chart");
   if (!box) return;

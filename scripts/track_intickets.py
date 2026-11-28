@@ -178,6 +178,42 @@ def collect_sessions(limit: int, all_months: bool, only_seance: str | None) -> l
     return sessions
 
 
+MONTHS_GENITIVE = {
+    "января": 1,
+    "февраля": 2,
+    "марта": 3,
+    "апреля": 4,
+    "мая": 5,
+    "июня": 6,
+    "июля": 7,
+    "августа": 8,
+    "сентября": 9,
+    "октября": 10,
+    "ноября": 11,
+    "декабря": 12,
+}
+
+TITLE_RE = re.compile(
+    r"(?P<day>\d{1,2})\s+(?P<month>[а-яё]+)\s+(?P<year>\d{4}),?\s*(?P<time>\d{1,2}:\d{2})?\s*\|\s*(?P<title>.+)$",
+    re.I,
+)
+
+
+def parse_page_title(raw: str) -> dict:
+    """Из заголовка страницы вида «Вт, 1 декабря 2026, 19:00 | Три мушкетёра»."""
+    match = TITLE_RE.search(raw or "")
+    if not match:
+        return {}
+    month = MONTHS_GENITIVE.get(match.group("month").lower())
+    if not month:
+        return {}
+    return {
+        "date_iso": f"{match.group('year')}-{month:02d}-{int(match.group('day')):02d}",
+        "time": match.group("time") or "",
+        "title": match.group("title").strip(),
+    }
+
+
 def measure(page, seance_id: str, headful: bool) -> dict | None:
     url = f"https://iframeab-pre11522.intickets.ru/seance/{seance_id}/"
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
@@ -188,7 +224,9 @@ def measure(page, seance_id: str, headful: bool) -> dict | None:
     blobs = data["blobs"]
     sold = blobs.get("1", 0)
     free = blobs.get("2", 0) + blobs.get("3", 0) + blobs.get("4", 0)
+    parsed = parse_page_title(page.title())
     return {
+        **parsed,
         "sold": sold,
         "free": free,
         "total": sold + free,

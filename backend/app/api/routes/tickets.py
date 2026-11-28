@@ -39,8 +39,22 @@ def ticket_sales():
     snapshots = history.get("snapshots") or []
 
     last = snapshots[-1] if snapshots else {"sessions": []}
+
+    known: dict[str, dict] = {}
+    for snapshot in snapshots:
+        for session in snapshot.get("sessions") or []:
+            key = str(session.get("seance_id"))
+            entry = known.setdefault(key, {})
+            for field in ("title", "date_iso", "time", "venue"):
+                if session.get(field):
+                    entry[field] = session[field]
+
     latest = []
     for session in last.get("sessions") or []:
+        fallback = known.get(str(session.get("seance_id")), {})
+        for field in ("title", "date_iso", "time", "venue"):
+            if not session.get(field) and fallback.get(field):
+                session[field] = fallback[field]
         total = session.get("total", 0)
         sold = session.get("sold", 0)
         latest.append(
