@@ -677,3 +677,51 @@ input[type="file"] { display: none; }
   border-radius: 4px;
 }
 .plan-item .plan-value { font-weight: 700; min-width: 44px; text-align: right; }
+
+.dash-chart.tall { min-height: 360px; }
+.axis-label {
+  font-size: 11px;
+  fill: #6b7480;
+}
+
+.scatter-wrap {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .scatter-wrap { grid-template-columns: 1fr; }
+}
+
+.scatter-legend {
+  max-height: 400px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+.scatter-legend-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.scatter-legend table { width: 100%; border-collapse: collapse; }
+.scatter-legend th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: #fff;
+}
+.scatter-legend td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #f0f2f6;
+}
+.scatter-legend tr:hover td { background: var(--accent-soft); } 

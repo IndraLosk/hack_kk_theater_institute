@@ -1575,7 +1575,6 @@ const dashEls = {
   kpi: document.getElementById("dash-kpi"),
   month: document.getElementById("dash-month"),
   plays: document.getElementById("dash-plays"),
-  scatter: document.getElementById("dash-scatter"),
   weekday: document.getElementById("dash-weekday"),
 };
 
@@ -1635,7 +1634,7 @@ function renderDashboard() {
 
   renderMonthChart(month || []);
   renderPlaysChart(plays || []);
-  renderScatterChart(plays || []);
+  //renderScatterChart(plays || []);
   renderWeekdayChart(weekday || []);
 }
 
@@ -1645,8 +1644,8 @@ function renderMonthChart(rows) {
   if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
 
   const width = Math.max(box.clientWidth, 360);
-  const height = 240;
-  const pad = { top: 14, right: 20, bottom: 40, left: 80 };
+  const height = 260;
+  const pad = { top: 14, right: 20, bottom: 56, left: 80 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
   const max = Math.max(...rows.flatMap((r) => [r.revenue, r.profit]), 1);
@@ -1668,6 +1667,16 @@ function renderMonthChart(rows) {
   rows.forEach((r, i) => {
     svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
   });
+
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  }));
+  const monthYLabel = svgText(16, pad.top + ph / 2, "Сумма, ₽", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  });
+  monthYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
+  svg.appendChild(monthYLabel);
+
   box.appendChild(svg);
 }
 
@@ -1679,8 +1688,8 @@ function renderPlaysChart(rows) {
 
   const width = Math.max(box.clientWidth, 360);
   const rowH = 22;
-  const height = top.length * rowH + 20;
-  const pad = { top: 10, right: 20, bottom: 20, left: 220 };
+  const height = top.length * rowH + 40;
+  const pad = { top: 10, right: 20, bottom: 40, left: 220 };
   const pw = width - pad.left - pad.right;
   const max = Math.max(...top.map((r) => r.tickets), 1);
 
@@ -1692,6 +1701,10 @@ function renderPlaysChart(rows) {
     svg.appendChild(svgText(pad.left - 8, y + rowH - 6, r.name.slice(0, 32), { "text-anchor": "end", fill: "#1b1f24", "font-size": 11 }));
     svg.appendChild(svgText(pad.left + w + 6, y + rowH - 6, formatValue(r.tickets), { fill: "#6b7480", "font-size": 11 }));
   });
+
+  svg.appendChild(svgText(pad.left + pw / 2, height - 4, "Зрителей, чел.", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  }));
   box.appendChild(svg);
 }
 
@@ -1701,27 +1714,135 @@ function renderScatterChart(rows) {
   const pts = rows.filter((r) => r.avg_fill != null && r.revenue_per_show != null);
   if (!pts.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
 
-  const width = Math.max(box.clientWidth, 360);
-  const height = 260;
-  const pad = { top: 14, right: 20, bottom: 34, left: 70 };
+  const wrap = document.createElement("div");
+  wrap.className = "scatter-wrap";
+  box.appendChild(wrap);
+
+  const width = Math.max(box.clientWidth, 520);
+  const height = 400;
+  const pad = { top: 30, right: 30, bottom: 56, left: 90 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
+
   const maxX = Math.max(...pts.map((r) => r.revenue_per_show), 1);
   const maxY = Math.max(...pts.map((r) => r.avg_fill), 100);
+
+  const median = (arr) => {
+    const s = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  };
+  const midX = median(pts.map((r) => r.revenue_per_show));
+  const midY = median(pts.map((r) => r.avg_fill));
+
   const sx = (v) => pad.left + (v / maxX) * pw;
   const sy = (v) => pad.top + ph - (v / maxY) * ph;
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  // разбиваем точки на 4 квадранта
+  const zones = {
+    stars: pts.filter((r) => r.revenue_per_show >= midX && r.avg_fill >= midY),
+    cheap: pts.filter((r) => r.revenue_per_show < midX && r.avg_fill >= midY),
+    empty: pts.filter((r) => r.revenue_per_show >= midX && r.avg_fill < midY),
+    drop:  pts.filter((r) => r.revenue_per_show < midX && r.avg_fill < midY),
+  };
+
+  const zoneStat = (list) => {
+    if (!list.length) return { count: 0, avgRev: 0 };
+    return {
+      count: list.length,
+      avgRev: list.reduce((s, r) => s + r.revenue_per_show, 0) / list.length,
+    };
+  };
+
+  const stats = {
+    stars: zoneStat(zones.stars),
+    cheap: zoneStat(zones.cheap),
+    empty: zoneStat(zones.empty),
+    drop:  zoneStat(zones.drop),
+  };
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img" });
+
+  // подписи квадрантов — крупные, с количеством и средней выручкой
+  const zoneLabel = (x, y, title, stat, color, anchor = "start") => {
+    svg.appendChild(svgText(x, y, title, {
+      fill: color, "font-size": 13, "font-weight": 800, "text-anchor": anchor, opacity: 0.9,
+    }));
+    svg.appendChild(svgText(x, y + 16, `${stat.count} постановок · ср. ${formatValue(stat.avgRev)} ₽`, {
+      fill: color, "font-size": 11, "text-anchor": anchor, opacity: 0.7,
+    }));
+  };
+
+  zoneLabel(pad.left + pw - 12, pad.top + 20, "ЗВЁЗДЫ", stats.stars, COLORS[2], "end");
+  zoneLabel(pad.left + 12, pad.top + 20, "АНШЛАГ, НО ДЁШЕВО", stats.cheap, COLORS[5], "start");
+  zoneLabel(pad.left + pw - 12, pad.top + ph - 28, "ДОРОГО, НО ПУСТО", stats.empty, COLORS[1], "end");
+  zoneLabel(pad.left + 12, pad.top + ph - 28, "КАНДИДАТЫ НА СНЯТИЕ", stats.drop, COLORS[4], "start");
+
+  // оси
   svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: pad.top + ph, y2: pad.top + ph, stroke: "#d7dce5" }));
   svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + ph, stroke: "#d7dce5" }));
-  pts.forEach((r, i) => {
-    const c = createSvg("circle", { cx: sx(r.revenue_per_show), cy: sy(r.avg_fill), r: 4 + Math.min(r.shows, 10), fill: COLORS[i % COLORS.length], opacity: 0.7 });
+
+  // медианы
+  svg.appendChild(createSvg("line", { x1: sx(midX), x2: sx(midX), y1: pad.top, y2: pad.top + ph, stroke: "#b7c0cf", "stroke-dasharray": "4 4" }));
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: sy(midY), y2: sy(midY), stroke: "#b7c0cf", "stroke-dasharray": "4 4" }));
+
+  // подписи осей
+  svg.appendChild(svgText(pad.left + pw / 2, height - 14, "Средняя выручка с показа, ₽", { "text-anchor": "middle", fill: "#6b7480", "font-size": 12 }));
+  const yLabel = svgText(20, pad.top + ph / 2, "Средняя заполняемость, %", { "text-anchor": "middle", fill: "#6b7480", "font-size": 12 });
+  yLabel.setAttribute("transform", `rotate(-90 20 ${pad.top + ph / 2})`);
+  svg.appendChild(yLabel);
+
+  // деления
+  for (let i = 0; i <= 4; i += 1) {
+    const vx = (maxX / 4) * i;
+    svg.appendChild(svgText(sx(vx), pad.top + ph + 18, formatValue(vx), { "text-anchor": "middle", fill: "#6b7480", "font-size": 10 }));
+    const vy = (maxY / 4) * i;
+    svg.appendChild(svgText(pad.left - 8, sy(vy) + 3, Math.round(vy) + "%", { "text-anchor": "end", fill: "#6b7480", "font-size": 10 }));
+  }
+
+  // точки — без подписей, только цвет по квадранту
+  const colorOf = (r) => {
+    if (r.revenue_per_show >= midX && r.avg_fill >= midY) return COLORS[2];
+    if (r.revenue_per_show < midX && r.avg_fill >= midY) return COLORS[5];
+    if (r.revenue_per_show >= midX && r.avg_fill < midY) return COLORS[1];
+    return COLORS[4];
+  };
+
+  pts.forEach((r) => {
+    const cx = sx(r.revenue_per_show);
+    const cy = sy(r.avg_fill);
+    const c = createSvg("circle", {
+      cx, cy, r: 6, fill: colorOf(r), opacity: 0.75, stroke: "#fff", "stroke-width": 1,
+    });
     const t = document.createElementNS(SVG_NS, "title");
-    t.textContent = `${r.name}: ${formatValue(r.revenue_per_show)} ₽/показ, ${r.avg_fill}%`;
+    t.textContent = `${r.name}: ${formatValue(r.revenue_per_show)} ₽/показ, ${r.avg_fill}%, ${r.shows} показов`;
     c.appendChild(t);
     svg.appendChild(c);
   });
-  box.appendChild(svg);
+
+  wrap.appendChild(svg);
+
+  // таблица «топ-10» под графиком — чтобы заказчик мог увидеть названия
+  const top = [...pts].sort((a, b) => b.revenue_per_show - a.revenue_per_show).slice(0, 10);
+  const table = document.createElement("div");
+  table.className = "scatter-legend";
+  table.innerHTML = `
+    <div class="scatter-legend-title">Топ-10 по выручке с показа</div>
+    <table>
+      <thead>
+        <tr><th>Постановка</th><th>₽ / показ</th><th>Заполняемость</th><th>Показов</th></tr>
+      </thead>
+      <tbody>
+        ${top.map((r) => `
+          <tr>
+            <td>${escapeHtml(r.name)}</td>
+            <td>${formatValue(r.revenue_per_show)}</td>
+            <td>${r.avg_fill}%</td>
+            <td>${r.shows}</td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+  wrap.appendChild(table);
 }
 
 function renderWeekdayChart(rows) {
@@ -1730,8 +1851,8 @@ function renderWeekdayChart(rows) {
   if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
 
   const width = Math.max(box.clientWidth, 360);
-  const height = 200;
-  const pad = { top: 14, right: 20, bottom: 30, left: 60 };
+  const height = 230;
+  const pad = { top: 14, right: 20, bottom: 56, left: 70 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
   const max = Math.max(...rows.map((r) => r.avg_fill || 0), 1);
@@ -1742,8 +1863,17 @@ function renderWeekdayChart(rows) {
     const x = pad.left + (pw / rows.length) * (i + 0.5);
     const h = ((r.avg_fill || 0) / max) * ph;
     svg.appendChild(createSvg("rect", { x: x - bw / 2, y: pad.top + ph - h, width: bw, height: Math.max(h, 0), fill: COLORS[i % COLORS.length], rx: 3 }));
-    svg.appendChild(svgText(x, height - 10, r.weekday, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(x, height - 30, r.weekday, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
   });
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "День недели", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  }));
+  const weekdayYLabel = svgText(16, pad.top + ph / 2, "Заполняемость, %", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  });
+  weekdayYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
+
+  svg.appendChild(weekdayYLabel);
   box.appendChild(svg);
 }
 
@@ -1882,8 +2012,8 @@ function renderTimeline(box, shows, emptyText) {
   if (!shows.length) { box.innerHTML = `<p class="empty">${escapeHtml(emptyText)}</p>`; return; }
 
   const width = Math.max(box.clientWidth, 360);
-  const height = 240;
-  const pad = { top: 20, right: 20, bottom: 40, left: 60 };
+  const height = 260;
+  const pad = { top: 20, right: 20, bottom: 60, left: 70 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
   const max = Math.max(...shows.map((s) => s.fill || 0), 100);
@@ -1907,14 +2037,21 @@ function renderTimeline(box, shows, emptyText) {
     svg.appendChild(c);
   });
 
-  const stride = Math.max(1, Math.ceil(shows.length / 8));
+    const stride = Math.max(1, Math.ceil(shows.length / 8));
   shows.forEach((s, i) => {
     if (i % stride !== 0) return;
-    svg.appendChild(svgText(x(i), height - 12, (s.date || "").slice(5), {
+    svg.appendChild(svgText(x(i), height - 30, (s.date || "").slice(5), {
       "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
     }));
   });
-
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Дата показа", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  }));
+  const timelineYLabel = svgText(16, pad.top + ph / 2, "Заполняемость, %", {
+    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+  });
+  timelineYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
+  svg.appendChild(timelineYLabel);
   box.appendChild(svg);
 }
 

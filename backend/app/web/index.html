@@ -130,21 +130,26 @@
 
     <section class="dash-card">
       <h3>Динамика по месяцам: выручка и прибыль</h3>
+      <p class="hint muted small">Суммы за каждый месяц. Синяя линия — выручка, оранжевая — прибыль (сборы минус расходы).</p>
       <div id="dash-month" class="dash-chart"></div>
     </section>
 
     <section class="dash-card">
       <h3>Репертуар: зрители по постановкам (топ-12)</h3>
+      <p class="hint muted small">Сколько билетов продано на каждую постановку за период. Чем длиннее полоса — тем популярнее спектакль.</p>
       <div id="dash-plays" class="dash-chart"></div>
     </section>
 
-    <section class="dash-card">
-      <h3>Репертуар: выручка с показа × заполняемость</h3>
-      <div id="dash-scatter" class="dash-chart"></div>
-    </section>
+    <section class="dash-card hidden">
+      <h3>Карта постановок: выручка и заполняемость</h3>
+      <p class="hint muted small">
+    </p>
+    <div id="dash-scatter" class="dash-chart tall"></div>
+  </section>
 
     <section class="dash-card">
       <h3>Расписание: заполняемость по дням недели</h3>
+      <p class="hint muted small">Средний процент заполнения зала по дням. Помогает выбрать, в какой день ставить спектакли.</p>
       <div id="dash-weekday" class="dash-chart"></div>
     </section>
 
