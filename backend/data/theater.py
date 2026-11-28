@@ -148,6 +148,7 @@ def by_play(records):
         profit = sum(r["profit"] or 0 for r in rows)
         tickets = sum(r["fact_tickets"] or 0 for r in rows)
         fills = [r["fill_pct"] for r in rows if r["fill_pct"] is not None]
+        first_date = min((r["date"] for r in rows if r["date"]), default=None)
         out.append({
             "name": name,
             "shows": len(rows),
@@ -158,6 +159,8 @@ def by_play(records):
             "revenue_per_show": round(revenue / len(rows), 0) if rows else 0,
             "profit_per_show": round(profit / len(rows), 0) if rows else 0,
             "avg_ticket_price": round(revenue / tickets, 0) if tickets else None,
+            "first_date": first_date,
+            "is_premiere": any(r["is_premiere"] for r in rows),
         })
     return sorted(out, key=lambda x: x["revenue"], reverse=True)
 
@@ -229,3 +232,12 @@ def premieres(records):
         if r["date"] > item["last_date"]:
             item["last_date"] = r["date"]
     return sorted(groups.values(), key=lambda x: x["first_date"])
+
+REPERTOIRE_MIN_SHOWS = 3  # показов и больше — репертуар; меньше — единичное
+
+def split_plays(records):
+    """Делит постановки на репертуарные и единичные по числу показов."""
+    plays = by_play(records)
+    repertoire = [p for p in plays if p["shows"] >= REPERTOIRE_MIN_SHOWS]
+    single = [p for p in plays if p["shows"] < REPERTOIRE_MIN_SHOWS]
+    return {"repertoire": repertoire, "single": single}

@@ -1577,7 +1577,6 @@ const dashEls = {
   plays: document.getElementById("dash-plays"),
   scatter: document.getElementById("dash-scatter"),
   weekday: document.getElementById("dash-weekday"),
-  heatmap: document.getElementById("dash-heatmap"),
 };
 
 const dashState = { data: null, file: null, loading: false };
@@ -1612,9 +1611,11 @@ function renderDashboard() {
   const { kpi, plays, weekday, month, heatmap } = dashState.data || {};
   if (!kpi) return;
 
-  if (!playOptionsLoaded) {
-    fillPlayPicker(plays || []);
-    loadPlayTimeline(playPicker.value);
+  const split = dashState.data?.plays_split;
+  if (split) {
+    repertoireBlock.fill(split.repertoire || []);
+    repertoireBlock.load(repertoireBlock.picker.value);
+    renderSingleList(split.single || []);
   }
 
   dashEls.kpi.innerHTML = [
@@ -1623,16 +1624,19 @@ function renderDashboard() {
     kpiCard("Выручка", formatValue(kpi.revenue), "₽"),
     kpiCard("Прибыль", formatValue(kpi.profit), "сборы − расходы"),
     kpiCard("Ср. заполняемость", kpi.avg_fill != null ? `${kpi.avg_fill}%` : "—"),
-    kpiCard("План по сборам", kpi.revenue_plan_pct != null ? `${kpi.revenue_plan_pct}%` : "—", "факт / план"),
-    kpiCard("План по билетам", kpi.tickets_plan_pct != null ? `${kpi.tickets_plan_pct}%` : "—", "факт / план"),
     kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "—", "₽ / билет"),
+    ].join("");
+
+  const plans = document.getElementById("dash-plans");
+  plans.innerHTML = [
+    planRow("План по сборам", kpi.revenue_plan_pct),
+    planRow("План по билетам", kpi.tickets_plan_pct),
   ].join("");
 
   renderMonthChart(month || []);
   renderPlaysChart(plays || []);
   renderScatterChart(plays || []);
   renderWeekdayChart(weekday || []);
-  renderHeatmap(heatmap || []);
 }
 
 function renderMonthChart(rows) {
@@ -1799,45 +1803,83 @@ dashEls.back.addEventListener("click", () => {
   showCharts();
 });
 
-/* ---------- жизненный цикл постановки ---------- */
+/* ---------- жизненный цикл постановки (репертуар / единичные) ---------- */
 
-const playPicker = new Picker(document.getElementById("play-picker"), {
-  onChange: () => {},
+function makeTimelineBlock({ pickerId, buttonId, boxId, emptyText }) {
+  const picker = new Picker(document.getElementById(pickerId), { onChange: () => {} });
+  const button = document.getElementById(buttonId);
+  const box = document.getElementById(boxId);
+
+  function fill(plays) {
+    const options = plays.map((p) => ({
+      value: p.name,
+      label: `${p.name} (${p.shows})`,
+    }));
+    picker.setOptions(options, options[0]?.value ?? null);
+  }
+
+  async function load(name) {
+    if (!name || !dashState.file) return;
+    const response = await fetch(
+      `/api/play-timeline?file=${encodeURIComponent(dashState.file)}&name=${encodeURIComponent(name)}`
+    );
+    if (!response.ok) {
+      box.innerHTML = `<p class="empty">Не удалось загрузить</p>`;
+      return;
+    }
+    const data = await response.json();
+    renderTimeline(box, data.shows || [], emptyText);
+  }
+
+  button.addEventListener("click", () => load(picker.value));
+
+  return { picker, fill, load };
+}
+
+const repertoireBlock = makeTimelineBlock({
+  pickerId: "rep-picker",
+  buttonId: "rep-load",
+  boxId: "rep-timeline",
+  emptyText: "Нет показов",
 });
 
-const playEls = {
-  box: document.getElementById("play-timeline"),
-  load: document.getElementById("play-load"),
-};
-
-let playOptionsLoaded = false;
-
-function fillPlayPicker(plays) {
-  const options = plays.map((p) => ({
-    value: p.name,
-    label: `${p.name} (${p.shows})`,
-  }));
-  playPicker.setOptions(options, options[0]?.value ?? null);
-  playOptionsLoaded = true;
-}
-
-async function loadPlayTimeline(name) {
-  if (!name || !dashState.file) return;
-  const response = await fetch(
-    `/api/play-timeline?file=${encodeURIComponent(dashState.file)}&name=${encodeURIComponent(name)}`
-  );
-  if (!response.ok) {
-    playEls.box.innerHTML = `<p class="empty">Не удалось загрузить</p>`;
+function renderSingleList(plays) {
+  const box = document.getElementById("single-list");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!plays.length) {
+    box.innerHTML = `<p class="empty">Нет единичных мероприятий</p>`;
     return;
   }
-  const data = await response.json();
-  renderTimeline(data.shows || []);
+
+  // сортируем по дате — раньше показываем ближайшие/прошедшие
+  const sorted = [...plays].sort((a, b) => (a.first_date || "").localeCompare(b.first_date || ""));
+
+  box.innerHTML = sorted
+    .map((p) => {
+      const tag = p.is_premiere
+        ? `<span class="single-tag is-premiere">ПРЕМЬЕРА</span>`
+        : "";
+      const fill = p.avg_fill != null ? `${p.avg_fill}%` : "—";
+      const revenue = p.revenue != null ? formatValue(p.revenue) + " ₽" : "—";
+      return `<div class="single-item">
+        <div>
+          <div class="single-name">${tag}${escapeHtml(p.name)}</div>
+          <div class="single-date">${escapeHtml(p.first_date || "")}</div>
+        </div>
+        <div class="single-metrics">
+          <div class="single-fill">${fill}</div>
+          <div>${revenue}</div>
+          <div class="muted">${p.tickets} бил.</div>
+        </div>
+      </div>`;
+    })
+    .join("");
 }
 
-function renderTimeline(shows) {
-  const box = playEls.box;
+function renderTimeline(box, shows, emptyText) {
   box.innerHTML = "";
-  if (!shows.length) { box.innerHTML = `<p class="empty">Нет показов</p>`; return; }
+  if (!shows.length) { box.innerHTML = `<p class="empty">${escapeHtml(emptyText)}</p>`; return; }
 
   const width = Math.max(box.clientWidth, 360);
   const height = 240;
@@ -1865,9 +1907,10 @@ function renderTimeline(shows) {
     svg.appendChild(c);
   });
 
+  const stride = Math.max(1, Math.ceil(shows.length / 8));
   shows.forEach((s, i) => {
-    if (i % Math.ceil(shows.length / 8) !== 0) return;
-    svg.appendChild(svgText(x(i), height - 12, s.date?.slice(5) || "", {
+    if (i % stride !== 0) return;
+    svg.appendChild(svgText(x(i), height - 12, (s.date || "").slice(5), {
       "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
     }));
   });
@@ -1875,8 +1918,14 @@ function renderTimeline(shows) {
   box.appendChild(svg);
 }
 
-playEls.load.addEventListener("click", () => {
-  loadPlayTimeline(playPicker.value);
-});
+function planRow(label, value) {
+  if (value == null) return `<div class="plan-item"><span class="plan-label">${escapeHtml(label)}</span><span class="muted">—</span></div>`;
+  const width = Math.max(0, Math.min(100, value));
+  return `<div class="plan-item">
+    <span class="plan-label">${escapeHtml(label)}</span>
+    <span class="plan-bar"><span style="width:${width}%"></span></span>
+    <span class="plan-value">${value}%</span>
+  </div>`;
+}
 
 boot();

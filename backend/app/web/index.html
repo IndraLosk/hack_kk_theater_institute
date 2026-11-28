@@ -125,15 +125,8 @@
   </header>
 
   <div class="dash-body">
-    <section class="dash-card">
-      <h3>Жизненный цикл постановки</h3>
-      <div class="play-controls">
-        <div id="play-picker"></div>
-        <button id="play-load" class="button primary small" type="button">Показать</button>
-      </div>
-      <div id="play-timeline" class="dash-chart"></div>
-    </section>
     <div id="dash-kpi" class="kpi-grid"></div>
+    <div id="dash-plans" class="plan-row"></div>
 
     <section class="dash-card">
       <h3>Динамика по месяцам: выручка и прибыль</h3>
@@ -155,11 +148,25 @@
       <div id="dash-weekday" class="dash-chart"></div>
     </section>
 
-    <section class="dash-card">
-      <h3>Расписание: тепловая карта день × слот</h3>
-      <div id="dash-heatmap" class="dash-chart"></div>
-    </section>
+    <div class="lifecycle-grid">
+      <section class="dash-card">
+        <h3>Жизненный цикл: репертуарные постановки</h3>
+        <p class="hint muted small">Спектакли, которые идут 3 раза и больше. Видно, как меняется заполняемость от показа к показу.</p>
+        <div class="play-controls">
+          <div id="rep-picker"></div>
+          <button id="rep-load" class="button primary small" type="button">Показать</button>
+        </div>
+        <div id="rep-timeline" class="dash-chart"></div>
+      </section>
+
+      <section class="dash-card">
+        <h3>Единичные мероприятия</h3>
+        <p class="hint muted small">Тематические показы, конкурсы, специальные события — один показ за период.</p>
+        <div id="single-list" class="single-list"></div>
+      </section>
+    </div>
   </div>
+	
 </section>
 
   <script src="/static/app.js"></script>

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from data.theater import split_plays
 from data.theater import build_records, by_month, by_play, by_weekday, heatmap, kpi_summary, premieres
 from data.xlsx.parser import XlsxParseError, parse_xlsx
 
@@ -32,6 +33,7 @@ def dashboard(file: str):
             "records_count": len(records),
             "premieres": premieres(records),
             "regular": [p for p in by_play(records) if p["name"] not in {x["name"] for x in premieres(records)}],
+            "plays_split": split_plays(records),
         }
 
     return cache.get(f"dashboard:{file}", version, build)
