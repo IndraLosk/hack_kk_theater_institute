@@ -207,22 +207,17 @@
       </section>
     </div>
 
-    <section class="dash-card" id="ticket-card">
-      <h3>Покупка билетов: снимки Intickets</h3>
-      <p class="hint muted small">
-        Скрипт <code>scripts/track_intickets.py</code> периодически снимает остатки мест по сеансам из виджета Intickets.
-        Разница между снимками — купленные билеты.
-      </p>
-      <div id="ticket-kpi" class="ticket-kpi"></div>
-      <div id="ticket-chart" class="dash-chart"></div>
-      <div id="ticket-list" class="ticket-list"></div>
-    </section>
-
-    <section class="dash-card" id="upcoming-card">
-      <h3>Ближайшие события: сколько зала выкуплено</h3>
-      <p class="hint muted small">Данные из снимков Intickets: заполняемость зала по сеансам, которые ещё не прошли.</p>
-      <div id="upcoming-controls" class="upcoming-controls"></div>
-      <div id="upcoming-bars" class="upcoming-list"></div>
+    <section class="dash-card" id="hall-fill-card">
+      <h3>Заполняемость залов за 10 дней</h3>
+      <p class="hint muted small">Снимки Intickets: сколько мест выкуплено на сеансы в ближайшие 10 дней.</p>
+      <div class="fill-summary">
+        <div id="fill-total" class="fill-total">—</div>
+        <div class="fill-summary__info">
+          <div id="fill-meta" class="fill-meta"></div>
+          <button id="fill-toggle" class="button secondary small" type="button" hidden>Развернуть</button>
+        </div>
+      </div>
+      <div id="fill-details" class="upcoming-list hidden"></div>
     </section>
   </div>
 	
