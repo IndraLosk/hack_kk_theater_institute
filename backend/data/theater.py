@@ -1,9 +1,9 @@
 """Аналитика театра: нормализация записей и KPI."""
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 
-PREMIERE_RE = re.compile(r"премьер", re.IGNORECASE)
+PREMIERE_RE = re.compile(r"премьер[а-яё]*", re.IGNORECASE)
 RAO_RE = re.compile(r"\bРАО\b", re.IGNORECASE)
 
 # имена после header_names(): "Плановый сбор, Кол-во" и т.д.
@@ -13,14 +13,15 @@ COLS = {
     "date":         ("дата",),
     "time":         ("время",),
     "name":         ("мероприят",),
-    "plan_tickets": ("плановый сбор, кол",),
-    "plan_revenue": ("плановый сбор, сумма",),
-    "fact_tickets": ("итого реализовано, кол",),
-    "fact_revenue": ("итого реализовано, сумма",),
-    "expenses":     ("расходы, %",),
-    "fee":          ("расходы, гонорар",),
+    "plan_tickets": ("плановый сбор, кол", "план, количество"),
+    "plan_revenue": ("плановый сбор, сумма", "план, сумма"),
+    "fact_tickets": ("итого реализовано, кол", "факт, количество"),
+    "fact_revenue": ("итого реализовано, сумма", "факт, сумма"),
+    "expenses":     ("расходы, %", "расходы"),
+    "fee":          ("расходы, гонорар", "гонорар"),
     "profit":       ("прибыль",),
-    "fill":         ("заполненности зала",),
+    "note":         ("примечание", "договор"),
+    "fill":         ("заполненности зала", "заполненность зала"),
 }
 
 
@@ -37,11 +38,15 @@ def _num(value):
 
 
 def normalize_percent(values):
-    filled = [v for v in values if isinstance(v, (int, float))]
-    if not filled:
-        return [None] * len(values)
-    scale = 100.0 if max(filled) <= 1.5 else 1.0
-    return [round(v * scale, 2) if isinstance(v, (int, float)) else None for v in values]
+    """Переводит в проценты и доли Excel (0,845), и ввод пользователя (84,5)."""
+    result = []
+    for value in values:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            result.append(None)
+            continue
+        scale = 100.0 if abs(value) <= 1.5 else 1.0
+        result.append(round(value * scale, 2))
+    return result
 
 
 def classify(name, tickets, revenue):
@@ -91,7 +96,7 @@ def build_records(dataset):
             if not isinstance(name, str) or not name.strip():
                 continue
 
-            clean_name, is_premiere = split_name(name) 
+            clean_name, is_premiere = split_name(name)
 
             tickets = _num(row[idx["fact_tickets"]]) if idx["fact_tickets"] is not None else None
             revenue = _num(row[idx["fact_revenue"]]) if idx["fact_revenue"] is not None else None
@@ -102,6 +107,7 @@ def build_records(dataset):
                 "time": (row[idx["time"]] if idx["time"] is not None else None) or "19:00",
                 "weekday": weekday_of(iso) if iso else None,
                 "name": clean_name,
+                "play_key": play_key(name),
                 "raw_name": name.strip(),
                 "note": row[idx["note"]] if idx.get("note") is not None else None,
                 "is_premiere": is_premiere,
@@ -144,9 +150,10 @@ def by_play(records):
     groups = defaultdict(list)
     for r in records:
         if r["event_type"] in ("commercial", "special"):
-            groups[r["name"]].append(r)
+            groups[r["play_key"]].append(r)
     out = []
-    for name, rows in groups.items():
+    for rows in groups.values():
+        name = _display_name(rows)
         revenue = sum(r["fact_revenue"] or 0 for r in rows)
         profit = sum(r["profit"] or 0 for r in rows)
         tickets = sum(r["fact_tickets"] or 0 for r in rows)
@@ -242,34 +249,62 @@ def heatmap(records):
         for (wd, slot), v in sorted(groups.items()) if v
     ]
 
-PREMIERE_TAIL_RE = re.compile(r"\.\s*премьера\s*$", re.IGNORECASE)
-
 def split_name(raw: str) -> tuple[str, bool]:
-    """'Три сестры. Премьера' -> ('Три сестры', True). 'Три сестры' -> ('Три сестры', False)."""
-    text = (raw or "").strip()
-    if PREMIERE_TAIL_RE.search(text):
-        return PREMIERE_TAIL_RE.sub("", text).strip(), True
-    return text, False
+    """Убирает служебные пометки премьеры и режиссёра из названия."""
+    text = re.sub(r"\s+", " ", str(raw or "")).strip()
+    is_premiere = bool(PREMIERE_RE.search(text))
+    text = re.sub(r"\s+реж(?:ис[её]р)?\.?\s+.*$", "", text, flags=re.IGNORECASE)
+    text = PREMIERE_RE.sub("", text)
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    text = re.sub(r"\s+", " ", text).strip(" —–-.;,")
+    quote_pairs = {'"': '"', "'": "'", "«": "»"}
+    if len(text) >= 2 and text[0] in quote_pairs and text[-1] == quote_pairs[text[0]]:
+        text = text[1:-1].strip()
+    return text, is_premiere
+
+
+def play_key(raw: str) -> str:
+    """Технический ключ без служебных пометок; написание названий не исправляет."""
+    text = split_name(raw)[0].casefold().replace("ё", "е")
+    text = re.sub(
+        r"\(\s*(?:рао\b[^)]*|\d+(?:[,.]\d+)?\s*%|не облагается|в процессе[^)]*|музыка\s*\?)\)",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"\bрао\b.*$", " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"^ии\b", " ", text)
+    text = re.sub(r"^5(?=\s+вечер)", "пять", text)
+    text = re.sub(r"[^0-9a-zа-я]+", " ", text).strip()
+    return re.sub(r"\s+", " ", text)
+
+
+def _display_name(rows) -> str:
+    names = [r["name"] for r in rows if r.get("name")]
+    plain = [name for name in names if not RAO_RE.search(name)]
+    candidates = plain or names
+    counts = Counter(candidates)
+    return min(candidates, key=lambda name: (-counts[name], len(name), candidates.index(name)))
+
 
 def premieres(records):
-    """Список уникальных премьер с датой первого показа."""
-    groups = {}
+    """Список уникальных премьер с датой первого отмеченного показа."""
+    groups = defaultdict(list)
     for r in records:
-        if not r["is_premiere"] or not r["date"]:
-            continue
-        item = groups.setdefault(r["name"], {
-            "name": r["name"],
-            "raw_name": r["raw_name"],
-            "first_date": r["date"],
-            "last_date": r["date"],
-            "shows": 0,
+        if r["is_premiere"] and r["date"]:
+            groups[r["play_key"]].append(r)
+
+    result = []
+    for rows in groups.values():
+        dates = [r["date"] for r in rows]
+        result.append({
+            "name": _display_name(rows),
+            "raw_name": rows[0]["raw_name"],
+            "first_date": min(dates),
+            "last_date": max(dates),
+            "shows": len(rows),
         })
-        item["shows"] += 1
-        if r["date"] < item["first_date"]:
-            item["first_date"] = r["date"]
-        if r["date"] > item["last_date"]:
-            item["last_date"] = r["date"]
-    return sorted(groups.values(), key=lambda x: x["first_date"])
+    return sorted(result, key=lambda x: x["first_date"])
 
 REPERTOIRE_MIN_SHOWS = 3  # показов и больше — репертуар; меньше — единичное
 

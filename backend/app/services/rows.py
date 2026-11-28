@@ -1,3 +1,5 @@
+import os
+
 from app.services import datasets
 from app.services.errors import ConflictError, NotFoundError, ValidationError
 from data.values import coerce
@@ -24,6 +26,7 @@ def add_row(
     if not title:
         raise ValidationError("Укажите название листа")
 
+    original = path.read_bytes()
     try:
         if new:
             _create_sheet(path, parsed, title, columns, add_columns or [])
@@ -36,15 +39,35 @@ def add_row(
                 add_columns or [],
                 remove_columns or [],
             )
-    except XlsxWriteError as exc:
-        raise ValidationError(str(exc)) from exc
+    except Exception as exc:
+        # Удаление столбцов, их добавление и запись строки — три отдельных
+        # изменения архива. При сбое любого шага возвращаем исходные байты,
+        # чтобы пользователь не получил наполовину применённую операцию.
+        _restore(path, original)
+        datasets.drop_caches(path.name)
+        if isinstance(exc, XlsxWriteError):
+            raise ValidationError(str(exc)) from exc
+        raise
 
     datasets.drop_caches(path.name)
     return {"status": "ok", "file": path.name, "sheet": title}
 
 
+def _restore(path, original: bytes) -> None:
+    temp = path.with_name(f"{path.stem}.rollback{path.suffix}")
+    try:
+        temp.write_bytes(original)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _key(value) -> str:
+    return str(value or "").strip().casefold()
+
+
 def _create_sheet(path, parsed, title: str, columns: list[dict], add_columns: list[dict]) -> None:
-    if any(item["name"] == title for item in parsed["sheets"]):
+    if any(_key(item["name"]) == _key(title) for item in parsed["sheets"]):
         raise ConflictError("Лист с таким названием уже есть")
 
     cells = [
@@ -52,6 +75,12 @@ def _create_sheet(path, parsed, title: str, columns: list[dict], add_columns: li
         for item in columns + add_columns
         if item.get("name", "").strip()
     ]
+    seen = set()
+    for name, _ in cells:
+        key = _key(name)
+        if key in seen:
+            raise ValidationError(f"Столбец «{name}» указан несколько раз")
+        seen.add(key)
 
     create_sheet(path, title, cells)
 
@@ -64,15 +93,17 @@ def _append_row(
     add_columns: list[dict],
     remove_columns: list[str],
 ) -> None:
-    sheet = next((item for item in parsed["sheets"] if item["name"] == title), None)
+    sheet = next((item for item in parsed["sheets"] if _key(item["name"]) == _key(title)), None)
     if sheet is None:
         raise NotFoundError("Лист не найден")
 
-    known = {column["name"]: column for column in sheet["columns"]}
+    # Excel не различает регистр в именах листов; писать нужно в исходный лист.
+    title = sheet["name"]
+    known = {_key(column["name"]): column for column in sheet["columns"]}
 
     removed = []
     for name in remove_columns:
-        column = known.get(name)
+        column = known.get(_key(name))
         if column is None:
             raise ValidationError(f"Столбец «{name}» не найден")
         removed.append(column["index"])
@@ -87,7 +118,7 @@ def _append_row(
     values: dict[int, object] = {}
 
     for item in columns:
-        column = known.get(item.get("name"))
+        column = known.get(_key(item.get("name")))
         if column is None or column["index"] in removed:
             continue
 
@@ -97,16 +128,21 @@ def _append_row(
 
     base = remap(len(sheet["columns"]))
     fresh: list[str] = []
+    fresh_keys = set()
 
     for item in add_columns:
         name = item.get("name", "").strip()
         if not name:
             continue
 
-        existing = known.get(name)
+        key = _key(name)
+        existing = known.get(key)
         if existing is not None and existing["index"] not in removed:
             raise ValidationError(f"Столбец «{name}» уже есть на листе")
+        if key in fresh_keys:
+            raise ValidationError(f"Столбец «{name}» указан несколько раз")
 
+        fresh_keys.add(key)
         fresh.append(name)
         value = coerce(item.get("value", ""))
         if value is not None:

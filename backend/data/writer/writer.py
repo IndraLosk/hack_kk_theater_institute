@@ -8,7 +8,8 @@ from data.writer.errors import XlsxWriteError
 from data.writer.styles import date_style_indexes
 from data.writer.xml import cell_xml, col_letter, insert_row, update_dimension
 
-WORKSHEET_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"
+DOCUMENT_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+WORKSHEET_REL = f"{DOCUMENT_REL_NS}/worksheet"
 WORKSHEET_CONTENT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 BAD_TITLE = re.compile(r"[\\/*?:\[\]]")
 
@@ -67,7 +68,7 @@ def create_sheet(path: Path, title: str, cells: list[tuple[str, object]]) -> Non
             )
             if tag_name
         ]
-        if title in existing:
+        if title.casefold() in {name.casefold() for name in existing}:
             raise XlsxWriteError("Лист с таким названием уже есть")
 
         number = 1
@@ -97,7 +98,8 @@ def create_sheet(path: Path, title: str, cells: list[tuple[str, object]]) -> Non
 
         workbook = workbook.replace(
             "</sheets>",
-            f'<sheet name="{escape(title, {chr(34): "&quot;"})}" '
+            f'<sheet xmlns:r="{DOCUMENT_REL_NS}" '
+            f'name="{escape(title, {chr(34): "&quot;"})}" '
             f'sheetId="{sheet_id}" r:id="{rid}"/></sheets>',
             1,
         )

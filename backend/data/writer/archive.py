@@ -34,21 +34,26 @@ def sheet_parts(archive: zipfile.ZipFile) -> dict[str, str]:
 
 
 def last_row(xml: str) -> tuple[int, dict[str, str]]:
-    numbers = [int(value) for value in re.findall(r'<row\b[^>]*\br="(\d+)"', xml)]
-    if not numbers:
+    """Находит последнюю строку с данными, игнорируя пустой форматированный хвост."""
+    matches = list(re.finditer(r'<row\b[^>]*\br="(\d+)"[^>]*>(.*?)</row>', xml, re.S))
+    populated = [
+        match
+        for match in matches
+        if re.search(r"<(?:v|f|is)\b", match.group(2))
+    ]
+    if not populated:
         return 0, {}
 
-    last = max(numbers)
+    match = max(populated, key=lambda item: int(item.group(1)))
+    last = int(match.group(1))
     styles: dict[str, str] = {}
-    match = re.search(rf'<row\b[^>]*\br="{last}"[^>]*>(.*?)</row>', xml, re.S)
-    if match:
-        for cell in re.findall(r"<c\b[^>]*", match.group(1)):
-            ref = attr(cell, "r")
-            style = attr(cell, "s")
-            if ref and style:
-                letters = re.match(r"[A-Z]+", ref)
-                if letters:
-                    styles[letters.group(0)] = style
+    for cell in re.findall(r"<c\b[^>]*", match.group(2)):
+        ref = attr(cell, "r")
+        style = attr(cell, "s")
+        if ref and style:
+            letters = re.match(r"[A-Z]+", ref)
+            if letters:
+                styles[letters.group(0)] = style
 
     return last, styles
 

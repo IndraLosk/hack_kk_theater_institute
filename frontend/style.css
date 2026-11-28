@@ -1415,3 +1415,53 @@ input[type="file"] { display: none; }
 }
 
 .add-row input::placeholder { color: var(--muted); opacity: 0.65; }
+
+/* ---------- компактная шапка и карточки на телефоне ---------- */
+
+@media (max-width: 900px) {
+  .topbar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .topbar-file {
+    width: 100%;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .file-title { overflow-wrap: anywhere; }
+  .file-meta { flex-basis: 100%; padding-left: 36px; }
+
+  .topbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topbar-actions .tabs { margin-right: auto; }
+}
+
+@media (max-width: 600px) {
+  .dash-body { padding: 12px; }
+  .plan-row { grid-template-columns: 1fr; }
+  .plan-item { min-width: 0; flex-wrap: wrap; }
+  .plan-item .plan-label { white-space: normal; }
+  .plan-item .plan-bar { flex-basis: 100%; order: 3; }
+  .plan-item .plan-value { margin-left: auto; }
+
+  .topbar-actions .tabs {
+    flex: 1 1 calc(100% - 44px);
+    margin-right: 0;
+  }
+  .topbar-actions .tab { flex: 1; }
+  .topbar-actions > .button { flex: 1 1 calc(50% - 4px); }
+  .month-controls { grid-template-columns: 1fr; }
+  .play-controls { align-items: stretch; flex-direction: column; }
+  .play-controls .picker { width: 100%; }
+
+  .modal { padding: 10px; }
+  .modal-card { max-height: calc(100vh - 20px); }
+}

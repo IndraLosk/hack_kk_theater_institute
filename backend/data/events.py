@@ -3,7 +3,7 @@ import math
 
 import pandas as pd
 
-from data.decompose_excel import NUMERIC_COLUMNS, RESULT_COLUMNS, load_events
+from data.decompose_excel import NUMERIC_COLUMNS, RESULT_COLUMNS, get_year_month, load_events
 from data.xlsx import XlsxParseError, parse_xlsx
 
 NUMERIC_RESULT_COLUMNS = NUMERIC_COLUMNS | {
@@ -33,16 +33,20 @@ COLUMN_LABELS = {
 
 
 def parse_events(data: bytes) -> dict:
-    """Декомпозирует отчёт в таблицу мероприятий.
+    """Возвращает нормализованный отчёт театра или обычные листы XLSX.
 
-    Если файл не похож на отчёт театра (нет листов вида «Месяц_Год» или
-    другой набор колонок), возвращаем обычные листы — приложение продолжает
-    работать с произвольной таблицей.
+    Пользовательские листы, добавленные к отчёту, сохраняются рядом с
+    декомпозированными данными. Ошибки внутри распознанного месячного отчёта
+    не скрываем: иначе повреждённые значения незаметно меняют режим разбора.
     """
+    source = parse_xlsx(data)
     try:
         frame = load_events(BytesIO(data))
-    except Exception:
-        return parse_xlsx(data)
+    except Exception as exc:
+        raise XlsxParseError(f"Не удалось разобрать отчёт театра: {exc}") from exc
+
+    if frame.empty:
+        return source
 
     columns = [
         {
@@ -59,16 +63,28 @@ def parse_events(data: bytes) -> dict:
         for row in frame.reindex(columns=RESULT_COLUMNS).itertuples(index=False, name=None)
     ]
 
+    sheets = [
+        {
+            "name": "Декомпозированные данные",
+            "columns": columns,
+            "rows": rows,
+        }
+    ]
+    extra_sheets = [sheet for sheet in source["sheets"] if not _is_month_sheet(sheet["name"])]
+    sheets.extend(extra_sheets)
+
     return {
-        "sheets": [
-            {
-                "name": "Декомпозированные данные",
-                "columns": columns,
-                "rows": rows,
-            }
-        ],
-        "rows": len(rows),
+        "sheets": sheets,
+        "rows": len(rows) + sum(len(sheet["rows"]) for sheet in extra_sheets),
     }
+
+
+def _is_month_sheet(name: str) -> bool:
+    try:
+        get_year_month(name)
+    except ValueError:
+        return False
+    return True
 
 
 def _column_type(name: str) -> str:

@@ -1,7 +1,16 @@
 from fastapi import APIRouter, HTTPException
 
-from data.theater import split_plays
-from data.theater import build_records, by_month, by_play, by_weekday, heatmap, kpi_summary, premieres
+from data.theater import (
+    build_records,
+    by_month,
+    by_play,
+    by_weekday,
+    heatmap,
+    kpi_summary,
+    play_key,
+    premieres,
+    split_plays,
+)
 from data.xlsx.parser import XlsxParseError, parse_xlsx
 
 from app.services import cache, storage
@@ -23,16 +32,17 @@ def dashboard(file: str):
         except XlsxParseError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         records = build_records(dataset)
+        plays = by_play(records)
         return {
             "file": file,
             "kpi": kpi_summary(records),
-            "plays": by_play(records),
+            "plays": plays,
             "weekday": by_weekday(records),
             "month": by_month(records),
             "heatmap": heatmap(records),
             "records_count": len(records),
             "premieres": premieres(records),
-            "regular": [p for p in by_play(records) if p["name"] not in {x["name"] for x in premieres(records)}],
+            "regular": [play for play in plays if not play["is_premiere"]],
             "plays_split": split_plays(records),
         }
 
@@ -43,11 +53,15 @@ def play_timeline(file: str, name: str):
     path = storage.path_for(file)
     if path is None:
         raise HTTPException(404, "Файл не найден")
-    dataset = parse_xlsx(path.read_bytes())
+    try:
+        dataset = parse_xlsx(path.read_bytes())
+    except XlsxParseError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     records = build_records(dataset)
 
-    shows = [r for r in records if r["name"] == name and r["date"]]
-    shows.sort(key=lambda r: r["date"])
+    key = play_key(name)
+    shows = [r for r in records if r["play_key"] == key and r["date"]]
+    shows.sort(key=lambda r: (r["date"], r["time"] or ""))
 
     return {
         "name": name,
