@@ -1377,3 +1377,18 @@ input[type="file"] { display: none; }
 .kpi-card.ticket.kpi-profit .kpi-label { color: var(--profit-label); }
 .kpi-card.ticket.kpi-profit .kpi-value { color: var(--profit-ink); }
 .kpi-card.ticket.kpi-profit .kpi-sub   { color: var(--profit-label); }
+
+/* ---------- маски и ошибки полей модалки ---------- */
+
+.add-row input.is-invalid {
+  border-color: var(--error);
+  background: rgba(200, 16, 46, 0.06);
+  box-shadow: 0 0 0 2px rgba(200, 16, 46, 0.12);
+}
+
+[data-theme="dark"] .add-row input.is-invalid {
+  background: rgba(255, 107, 107, 0.12);
+  box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.18);
+}
+
+.add-row input::placeholder { color: var(--muted); opacity: 0.65; }

@@ -1385,6 +1385,195 @@ function insertAddRow(row) {
   els.addColumns.insertBefore(row, actions || null);
 }
 
+/* ---------- маски и проверки полей «Добавить данные» ---------- */
+
+const WEEKDAY_LABELS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+function columnKind(name) {
+  const value = String(name || "").toLowerCase();
+  if (value.startsWith("дата")) return "date";
+  if (value.includes("день недели")) return "weekday";
+  if (value.startsWith("время")) return "time";
+  if (value.includes("%") || value.includes("заполняемост")) return "percent";
+  if (/(кол-во|количество|сумма|гонорар|прибыль|расходы|сбор|реализовано|рао)/.test(value)) return "number";
+  return "text";
+}
+
+function maskDate(value) {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  let out = digits.slice(0, 2);
+  if (digits.length > 2) out += "." + digits.slice(2, 4);
+  if (digits.length > 4) out += "." + digits.slice(4, 8);
+  return out;
+}
+
+function parseDateText(value) {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  const ok =
+    date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  return ok ? date : null;
+}
+
+function maskTime(value) {
+  const digits = value.replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+function isValidTime(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return false;
+  return Number(match[1]) < 24 && Number(match[2]) < 60;
+}
+
+function parseNumber(value) {
+  const text = String(value || "")
+    .replace(/\s|\u00a0/g, "")
+    .replace(",", ".");
+  if (!text || !/^-?\d+(\.\d+)?$/.test(text)) return NaN;
+  return Number(text);
+}
+
+function normalizeWeekday(value) {
+  const text = String(value || "").replace(/[^а-яё]/gi, "").slice(0, 2).toLowerCase();
+  if (!text) return "";
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function weekdayFromDate(date) {
+  return date ? WEEKDAY_LABELS[date.getDay()] : "";
+}
+
+function fieldHint(kind) {
+  switch (kind) {
+    case "date":
+      return { placeholder: "ДД.ММ.ГГГГ", max: 10, mode: "numeric" };
+    case "time":
+      return { placeholder: "ЧЧ:ММ", max: 5, mode: "numeric" };
+    case "weekday":
+      return { placeholder: "Пн", max: 2, mode: "text" };
+    case "percent":
+      return { placeholder: "0–100", max: 12, mode: "decimal" };
+    case "number":
+      return { placeholder: "0", max: 15, mode: "decimal" };
+    default:
+      return { placeholder: "—", max: 120, mode: "text" };
+  }
+}
+
+function refreshFieldHints(input) {
+  const kind = input.dataset.kind || "text";
+  const hint = fieldHint(kind);
+  input.placeholder = hint.placeholder;
+  input.maxLength = hint.max;
+  input.inputMode = hint.mode;
+}
+
+function setFieldError(input, message) {
+  input.classList.toggle("is-invalid", Boolean(message));
+  input.setCustomValidity(message || "");
+  input.title = message || "";
+}
+
+function validateField(input) {
+  const kind = input.dataset.kind || "text";
+  const value = input.value.trim();
+
+  if (!value) {
+    setFieldError(input, "");
+    return true;
+  }
+
+  if (kind === "date" && !parseDateText(value)) {
+    setFieldError(input, "Дата в формате ДД.ММ.ГГГГ, например 30.09.2025");
+    return false;
+  }
+  if (kind === "time" && !isValidTime(value)) {
+    setFieldError(input, "Время в формате ЧЧ:ММ, например 19:00");
+    return false;
+  }
+  if (kind === "weekday" && !WEEKDAY_LABELS.includes(value)) {
+    setFieldError(input, "День недели: Пн, Вт, Ср, Чт, Пт, Сб или Вс");
+    return false;
+  }
+  if (kind === "percent") {
+    const number = parseNumber(value);
+    if (!Number.isFinite(number) || number < 0 || number > 100) {
+      setFieldError(input, "Процент — число от 0 до 100");
+      return false;
+    }
+  }
+  if (kind === "number") {
+    const number = parseNumber(value);
+    if (!Number.isFinite(number) || number < 0) {
+      setFieldError(input, "Только число, не меньше нуля");
+      return false;
+    }
+  }
+  if (kind === "text" && value.length < 2) {
+    setFieldError(input, "Слишком короткое значение");
+    return false;
+  }
+
+  setFieldError(input, "");
+  return true;
+}
+
+function autofillWeekday(dateInput) {
+  const date = parseDateText(dateInput.value.trim());
+  if (!date) return;
+  const weekdayInput = els.addColumns.querySelector('input[data-kind="weekday"]');
+  if (!weekdayInput || weekdayInput.disabled) return;
+  if (weekdayInput.value.trim()) return;
+  weekdayInput.value = weekdayFromDate(date);
+}
+
+function decorateField(input, kind) {
+  input.dataset.kind = kind;
+  refreshFieldHints(input);
+
+  input.addEventListener("input", () => {
+    const current = input.dataset.kind || "text";
+    if (current === "date") input.value = maskDate(input.value);
+    if (current === "time") input.value = maskTime(input.value);
+    if (current === "weekday") input.value = normalizeWeekday(input.value);
+    if (current === "number" || current === "percent") {
+      input.value = input.value.replace(/[^\d\s,.]/g, "");
+    }
+    validateField(input);
+    if (current === "date") autofillWeekday(input);
+  });
+
+  input.addEventListener("blur", () => {
+    const current = input.dataset.kind || "text";
+    if (current === "number" || current === "percent") {
+      const number = parseNumber(input.value);
+      if (Number.isFinite(number)) input.value = String(number).replace(".", ",");
+    }
+    validateField(input);
+  });
+}
+
+function validateAddForm() {
+  const inputs = [...els.addColumns.querySelectorAll(".add-row:not(.is-removed) input")].filter(
+    (input) => !input.classList.contains("add-new-name") && !input.disabled,
+  );
+  const invalid = inputs.filter((input) => !validateField(input));
+  if (!invalid.length) return true;
+
+  const row = invalid[0].closest(".add-row");
+  const title = row?.dataset.column || row?.querySelector(".add-new-name")?.value?.trim() || "поле";
+  setAddStatus(`Проверьте «${title}»: ${invalid[0].title}`, "error");
+  invalid[0].focus();
+  invalid[0].scrollIntoView({ block: "center" });
+  return false;
+}
+
 function columnRow(name) {
   const row = document.createElement("div");
   row.className = "add-row";
@@ -1408,7 +1597,7 @@ function columnRow(name) {
 
   const input = document.createElement("input");
   input.type = "text";
-  input.placeholder = "—";
+  decorateField(input, columnKind(name));
 
   row.append(title, input);
   return row;
@@ -1446,6 +1635,13 @@ function newColumnRow() {
   valueInput.type = "text";
   valueInput.className = "add-new-value";
   valueInput.placeholder = "Значение";
+  decorateField(valueInput, "text");
+
+  nameInput.addEventListener("input", () => {
+    valueInput.dataset.kind = columnKind(nameInput.value);
+    refreshFieldHints(valueInput);
+    validateField(valueInput);
+  });
 
   const remove = document.createElement("button");
   remove.type = "button";
@@ -1479,6 +1675,13 @@ function addColumnPair(name = "", value = "") {
   valueInput.className = "add-new-value";
   valueInput.placeholder = "Значение";
   valueInput.value = value;
+  decorateField(valueInput, columnKind(name));
+
+  nameInput.addEventListener("input", () => {
+    valueInput.dataset.kind = columnKind(nameInput.value);
+    refreshFieldHints(valueInput);
+    validateField(valueInput);
+  });
 
   row.append(nameInput, valueInput);
   insertAddRow(row);
@@ -1592,6 +1795,8 @@ async function saveAddRow() {
     setAddStatus(isNew ? "Укажите название листа" : "Выберите лист", "error");
     return;
   }
+
+  if (!validateAddForm()) return;
 
   const { columns, addColumns, removeColumns } = collectAddColumns();
   if (!columns.length && !addColumns.length && !removeColumns.length) {
