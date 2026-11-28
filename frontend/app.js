@@ -1275,11 +1275,8 @@ function openCharts(dataset) {
   if (dashMeta) dashMeta.textContent = metaText;
 
   els.uploadView.classList.add("hidden");
-  els.chartsView.classList.remove("hidden");
-  document.getElementById("view-dash")?.classList.add("hidden");
-  setActiveTab("chart");
-
   resetCharts(1);
+  showDash();
 }
 
 const compareModePicker = new Picker(document.getElementById("compare-mode-picker"), {
