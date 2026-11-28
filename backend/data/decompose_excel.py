@@ -17,6 +17,8 @@ MONTHS = {
     "ноябрь": 11,
     "декабрь": 12,
 }
+WEEKDAYS = ("пн", "вт", "ср", "чт", "пт", "сб", "вс")
+
 NUMERIC_COLUMNS = {
     "плановое_количество",
     "плановая_сумма",
@@ -28,7 +30,6 @@ NUMERIC_COLUMNS = {
 }
 
 TEXT_COLUMNS = [
-    "день_недели",
     "мероприятие",
     "примечание",
 ]
@@ -100,7 +101,6 @@ def get_layout(raw, sheet_name):
 
     return {
         "дата": 0,
-        "день_недели": 1,
         "время": header_position(
             first_header,
             "время",
@@ -249,6 +249,9 @@ def load_events(file_path):
 
         sheet["дата"] = event_rows[0].map(
             lambda value: parse_date(value, year, month)
+        )
+        sheet["день_недели"] = sheet["дата"].map(
+            lambda value: WEEKDAYS[value.dayofweek]
         )
         sheet["лист"] = sheet_name
         sheet["строка_excel"] = event_rows.index + 1
