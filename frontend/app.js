@@ -2739,39 +2739,54 @@ function hallFillSessions() {
   const today = new Date().toISOString().slice(0, 10);
   const until = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  return (ticketState.data?.latest || [])
+  const all = ticketState.data?.latest || [];
+
+  // вместимость зала по названию спектакля — чтобы распроданные сеансы
+  // тоже считались как 100 %, даже если виджета на них уже нет
+  const capacityByTitle = new Map();
+  all.forEach((row) => {
+    const seats = Number(row.total) || 0;
+    const key = (row.title || "").trim().toLowerCase();
+    if (seats && key && !capacityByTitle.has(key)) capacityByTitle.set(key, seats);
+  });
+
+  return all
     .filter((row) => row.date_iso && row.date_iso >= today && row.date_iso <= until)
+    .map((row) => {
+      const key = (row.title || "").trim().toLowerCase();
+      const ownSeats = Number(row.total) || 0;
+      const seats = ownSeats || capacityByTitle.get(key) || 0;
+      const soldOut = Boolean(row.sold_out) || (Number(row.fill) || 0) >= 99.95;
+      const sold = soldOut ? seats : Number(row.sold) || 0;
+      // «билетов нет» = 100 %, даже если виджета уже нет и вместимость неизвестна
+      const fill = seats
+        ? Math.max(0, Math.min(100, (sold / seats) * 100))
+        : soldOut
+          ? 100
+          : null;
+      return { ...row, seats, soldOut, sold, fill };
+    })
     .sort((a, b) => `${a.date_iso} ${a.time}`.localeCompare(`${b.date_iso} ${b.time}`));
 }
 
 function hallFillRow(row) {
-  const seats = Number(row.total) || 0;
-  const fill = Math.max(0, Math.min(100, Number(row.fill) || 0));
-  const trophy = fill >= 99.95 || row.sold_out ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
+  const fill = row.fill == null ? 0 : Math.max(0, Math.min(100, row.fill));
+  const trophy = fill >= 99.95 ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
+  const hasSeats = row.seats > 0;
+  const full = fill >= 99.95;
+  const fillText = hasSeats || full ? formatFillPercent(fill) : "нет данных";
+  const classes = ["upcoming-row"];
+  if (full) classes.push("is-soldout");
 
-  if (!seats) {
-    return `<div class="upcoming-row">
-      <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
-      <div class="upcoming-body">
-        <div class="upcoming-head">
-          <span class="upcoming-title">${escapeHtml(row.title || "Сеанс")}</span>
-          <span class="upcoming-fill muted">${row.sold_out ? "билетов нет" : "нет данных"}</span>
-          ${trophy}
-        </div>
-        <div class="upcoming-bar is-empty"></div>
-      </div>
-    </div>`;
-  }
-
-  return `<div class="upcoming-row">
+  return `<div class="${classes.join(" ")}">
     <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
     <div class="upcoming-body">
       <div class="upcoming-head">
         <span class="upcoming-title">${escapeHtml(row.title || "Сеанс")}</span>
-        <span class="upcoming-fill">${escapeHtml(formatFillPercent(fill))}</span>
+        <span class="upcoming-fill ${hasSeats ? "" : "muted"}">${escapeHtml(fillText)}</span>
         ${trophy}
       </div>
-      <div class="upcoming-bar"><span style="width:${fill}%"></span></div>
+      <div class="upcoming-bar${hasSeats || full ? "" : " is-empty"}"><span style="width:${fill}%"></span></div>
     </div>
   </div>`;
 }
@@ -2794,16 +2809,18 @@ function renderHallFill() {
   }
 
   const sold = sessions.reduce((sum, row) => sum + (Number(row.sold) || 0), 0);
-  const seats = sessions.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+  const seats = sessions.reduce((sum, row) => sum + (Number(row.seats) || 0), 0);
   const fill = seats ? (sold / seats) * 100 : 0;
-  const withoutData = sessions.filter((row) => !(Number(row.total) > 0)).length;
+  const soldOutCount = sessions.filter((row) => row.soldOut).length;
+  const withoutData = sessions.filter((row) => !row.seats).length;
 
   total.textContent = formatFillPercent(fill);
   const parts = [
     `${sessions.length} ${plural(sessions.length, "сеанс", "сеанса", "сеансов")}`,
     `продано ${formatValue(sold)} из ${formatValue(seats)} мест`,
   ];
-  if (withoutData) parts.push(`${withoutData} без билетов`);
+  if (soldOutCount) parts.push(`выкуплено полностью: ${soldOutCount}`);
+  if (withoutData) parts.push(`вне расчёта: ${withoutData}`);
   meta.textContent = parts.join(" · ");
 
   toggle.hidden = false;
