@@ -1306,6 +1306,8 @@ input[type="file"] { display: none; }
   overflow: hidden;
 }
 
+.upcoming-bar.is-empty { background: var(--border); }
+
 .upcoming-bar > span {
   display: block;
   height: 100%;

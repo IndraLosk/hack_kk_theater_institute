@@ -353,6 +353,706 @@
           "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594635/"
         }
       ]
+    },
+    {
+      "taken_at": "2026-11-28T20:50:03",
+      "sessions": [
+        {
+          "seance_id": null,
+          "key": "event:8115",
+          "event_id": "8115",
+          "title": "Фауст. Первая часть",
+          "date_iso": "2026-11-29",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": null,
+          "key": "event:8129",
+          "event_id": "8129",
+          "title": "Анна Каренина. Константин Левин",
+          "date_iso": "2026-11-29",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77374295",
+          "key": "77374295",
+          "event_id": "8201",
+          "title": "Три мушкетера",
+          "date_iso": "2026-12-01",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8201&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 267,
+          "free": 20,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 16
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 1
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77374295/"
+        },
+        {
+          "seance_id": null,
+          "key": "event:8202",
+          "event_id": "8202",
+          "title": "Стиляги",
+          "date_iso": "2026-12-02",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1500,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77375472",
+          "key": "77375472",
+          "event_id": "8203",
+          "title": "Чтецкий вечер",
+          "date_iso": "2026-12-03",
+          "time": "19:00",
+          "venue": "Камерная сцена имени В. А. Гринер",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8203&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 47,
+          "free": 33,
+          "total": 80,
+          "free_by_color": [
+            {
+              "color": "4",
+              "free": 33
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375472/"
+        },
+        {
+          "seance_id": "77375511",
+          "key": "77375511",
+          "event_id": "8227",
+          "title": "Леди Макбет Мценского уезда",
+          "date_iso": "2026-12-03",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8227&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 59,
+          "free": 12,
+          "total": 71,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 4
+            },
+            {
+              "color": "3",
+              "free": 8
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375511/"
+        },
+        {
+          "seance_id": null,
+          "key": "event:8204",
+          "event_id": "8204",
+          "title": "Чехов. Шутки",
+          "date_iso": "2026-12-04",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1200,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": null,
+          "key": "event:8205",
+          "event_id": "8205",
+          "title": "Бесприданница",
+          "date_iso": "2026-12-05",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77594264",
+          "key": "77594264",
+          "event_id": "8209",
+          "title": "Меня зовут Победа",
+          "date_iso": "2026-12-06",
+          "time": "16:00",
+          "venue": "Камерная сцена имени В. А. Гринер",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8209&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 29,
+          "free": 0,
+          "total": 29,
+          "free_by_color": [],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594264/"
+        },
+        {
+          "seance_id": "77594244",
+          "key": "77594244",
+          "event_id": "8211",
+          "title": "Анна Каренина. Константин Левин",
+          "date_iso": "2026-12-06",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8211&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 257,
+          "free": 28,
+          "total": 285,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 23
+            },
+            {
+              "color": "3",
+              "free": 1
+            },
+            {
+              "color": "4",
+              "free": 4
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594244/"
+        },
+        {
+          "seance_id": "77375982",
+          "key": "77375982",
+          "event_id": "8206",
+          "title": "Здравствуйте, я Ваша тётушка!",
+          "date_iso": "2026-12-08",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8206&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 255,
+          "free": 32,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 26
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 3
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375982/"
+        },
+        {
+          "seance_id": "77376126",
+          "key": "77376126",
+          "event_id": "8207",
+          "title": "Мамаша Кураж",
+          "date_iso": "2026-12-09",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8207&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 128,
+          "free": 123,
+          "total": 251,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 52
+            },
+            {
+              "color": "3",
+              "free": 42
+            },
+            {
+              "color": "4",
+              "free": 29
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77376126/"
+        },
+        {
+          "seance_id": "77594634",
+          "key": "77594634",
+          "event_id": "8210",
+          "title": "Булгаков. Псалмы",
+          "date_iso": "2026-12-09",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8210&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 55,
+          "free": 18,
+          "total": 73,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 6
+            },
+            {
+              "color": "3",
+              "free": 12
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594634/"
+        },
+        {
+          "seance_id": "77594698",
+          "key": "77594698",
+          "event_id": "8224",
+          "title": "Белая птица моя",
+          "date_iso": "2026-12-10",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8224&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 52,
+          "free": 19,
+          "total": 71,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 10
+            },
+            {
+              "color": "3",
+              "free": 9
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594698/"
+        }
+      ]
+    },
+    {
+      "taken_at": "2026-11-28T20:52:21",
+      "sessions": [
+        {
+          "seance_id": null,
+          "key": "event:8115",
+          "event_id": "8115",
+          "title": "Фауст. Первая часть",
+          "date_iso": "2026-11-29",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": null,
+          "key": "event:8129",
+          "event_id": "8129",
+          "title": "Анна Каренина. Константин Левин",
+          "date_iso": "2026-11-29",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77374295",
+          "key": "77374295",
+          "event_id": "8201",
+          "title": "Три мушкетера",
+          "date_iso": "2026-12-01",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8201&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 267,
+          "free": 20,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 16
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 1
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77374295/"
+        },
+        {
+          "seance_id": null,
+          "key": "event:8202",
+          "event_id": "8202",
+          "title": "Стиляги",
+          "date_iso": "2026-12-02",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1500,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77375472",
+          "key": "77375472",
+          "event_id": "8203",
+          "title": "Чтецкий вечер",
+          "date_iso": "2026-12-03",
+          "time": "19:00",
+          "venue": "Камерная сцена имени В. А. Гринер",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8203&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 47,
+          "free": 33,
+          "total": 80,
+          "free_by_color": [
+            {
+              "color": "4",
+              "free": 33
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375472/"
+        },
+        {
+          "seance_id": "77375511",
+          "key": "77375511",
+          "event_id": "8227",
+          "title": "Леди Макбет Мценского уезда",
+          "date_iso": "2026-12-03",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8227&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 59,
+          "free": 12,
+          "total": 71,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 4
+            },
+            {
+              "color": "3",
+              "free": 8
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375511/"
+        },
+        {
+          "seance_id": null,
+          "key": "event:8204",
+          "event_id": "8204",
+          "title": "Чехов. Шутки",
+          "date_iso": "2026-12-04",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1200,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": null,
+          "key": "event:8205",
+          "event_id": "8205",
+          "title": "Бесприданница",
+          "date_iso": "2026-12-05",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "Билетов нет",
+          "sold_out": true,
+          "buy_url": "",
+          "measured": false,
+          "sold": null,
+          "free": null,
+          "total": null,
+          "free_by_color": []
+        },
+        {
+          "seance_id": "77594264",
+          "key": "77594264",
+          "event_id": "8209",
+          "title": "Меня зовут Победа",
+          "date_iso": "2026-12-06",
+          "time": "16:00",
+          "venue": "Камерная сцена имени В. А. Гринер",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8209&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 29,
+          "free": 0,
+          "total": 29,
+          "free_by_color": [],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594264/"
+        },
+        {
+          "seance_id": "77594244",
+          "key": "77594244",
+          "event_id": "8211",
+          "title": "Анна Каренина. Константин Левин",
+          "date_iso": "2026-12-06",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8211&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 257,
+          "free": 28,
+          "total": 285,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 23
+            },
+            {
+              "color": "3",
+              "free": 1
+            },
+            {
+              "color": "4",
+              "free": 4
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594244/"
+        },
+        {
+          "seance_id": "77375982",
+          "key": "77375982",
+          "event_id": "8206",
+          "title": "Здравствуйте, я Ваша тётушка!",
+          "date_iso": "2026-12-08",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8206&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 255,
+          "free": 32,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 26
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 3
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77375982/"
+        },
+        {
+          "seance_id": "77376126",
+          "key": "77376126",
+          "event_id": "8207",
+          "title": "Мамаша Кураж",
+          "date_iso": "2026-12-09",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8207&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 128,
+          "free": 123,
+          "total": 251,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 52
+            },
+            {
+              "color": "3",
+              "free": 42
+            },
+            {
+              "color": "4",
+              "free": 29
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77376126/"
+        },
+        {
+          "seance_id": "77594634",
+          "key": "77594634",
+          "event_id": "8210",
+          "title": "Булгаков. Псалмы",
+          "date_iso": "2026-12-09",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8210&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 55,
+          "free": 18,
+          "total": 73,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 6
+            },
+            {
+              "color": "3",
+              "free": 12
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594634/"
+        },
+        {
+          "seance_id": "77594698",
+          "key": "77594698",
+          "event_id": "8224",
+          "title": "Белая птица моя",
+          "date_iso": "2026-12-10",
+          "time": "19:00",
+          "venue": "Малая сцена (Шаляпинский дом)",
+          "price_min": 1000,
+          "status": "",
+          "sold_out": false,
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8224&from=%2Fafisha%2F",
+          "measured": true,
+          "sold": 52,
+          "free": 19,
+          "total": 71,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 10
+            },
+            {
+              "color": "3",
+              "free": 9
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77594698/"
+        }
+      ]
     }
   ]
 }

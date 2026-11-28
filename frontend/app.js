@@ -2745,8 +2745,24 @@ function hallFillSessions() {
 }
 
 function hallFillRow(row) {
+  const seats = Number(row.total) || 0;
   const fill = Math.max(0, Math.min(100, Number(row.fill) || 0));
-  const trophy = fill >= 99.95 ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
+  const trophy = fill >= 99.95 || row.sold_out ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
+
+  if (!seats) {
+    return `<div class="upcoming-row">
+      <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
+      <div class="upcoming-body">
+        <div class="upcoming-head">
+          <span class="upcoming-title">${escapeHtml(row.title || "Сеанс")}</span>
+          <span class="upcoming-fill muted">${row.sold_out ? "билетов нет" : "нет данных"}</span>
+          ${trophy}
+        </div>
+        <div class="upcoming-bar is-empty"></div>
+      </div>
+    </div>`;
+  }
+
   return `<div class="upcoming-row">
     <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
     <div class="upcoming-body">
@@ -2780,9 +2796,15 @@ function renderHallFill() {
   const sold = sessions.reduce((sum, row) => sum + (Number(row.sold) || 0), 0);
   const seats = sessions.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
   const fill = seats ? (sold / seats) * 100 : 0;
+  const withoutData = sessions.filter((row) => !(Number(row.total) > 0)).length;
 
   total.textContent = formatFillPercent(fill);
-  meta.textContent = `${sessions.length} ${plural(sessions.length, "сеанс", "сеанса", "сеансов")} · продано ${formatValue(sold)} из ${formatValue(seats)} мест`;
+  const parts = [
+    `${sessions.length} ${plural(sessions.length, "сеанс", "сеанса", "сеансов")}`,
+    `продано ${formatValue(sold)} из ${formatValue(seats)} мест`,
+  ];
+  if (withoutData) parts.push(`${withoutData} без билетов`);
+  meta.textContent = parts.join(" · ");
 
   toggle.hidden = false;
   toggle.textContent = hallFillState.open ? "Свернуть" : "Развернуть";

@@ -157,12 +157,16 @@ def collect_sessions(limit: int, all_months: bool, only_seance: str | None) -> l
     seen: set[str] = set()
     for row in rows:
         sid = seance_id_for(row["buy_url"], cache)
-        if not sid or sid in seen:
+        key = sid or f"event:{row['event_id']}"
+        if key in seen:
             continue
-        seen.add(sid)
+        seen.add(key)
+        # без виджета (распродано или продажи не открыты) тоже показываем,
+        # но без данных о местах — иначе ноябрьские и распроданные сеансы выпадают
         sessions.append(
             {
                 "seance_id": sid,
+                "key": key,
                 "event_id": row["event_id"],
                 "title": row["title"],
                 "date_iso": row["date_iso"],
@@ -170,7 +174,9 @@ def collect_sessions(limit: int, all_months: bool, only_seance: str | None) -> l
                 "venue": row["venue"],
                 "price_min": row["price_min"],
                 "status": row["status"],
+                "sold_out": row["sold_out"],
                 "buy_url": row["buy_url"],
+                "measured": bool(sid),
             }
         )
         if limit and len(sessions) >= limit:
@@ -258,11 +264,16 @@ def previous_snapshot(history: dict) -> dict | None:
 def diff_against(prev: dict | None, current: list[dict]) -> list[dict]:
     if not prev:
         return []
-    before = {str(s["seance_id"]): s for s in prev.get("sessions", [])}
+    def key_of(item: dict) -> str:
+        return str(item.get("key") or item.get("seance_id"))
+
+    before = {key_of(s): s for s in prev.get("sessions", [])}
     out = []
     for session in current:
-        old = before.get(str(session["seance_id"]))
-        if not old:
+        if session.get("sold") is None:
+            continue
+        old = before.get(key_of(session))
+        if not old or old.get("sold") is None:
             continue
         delta = session["sold"] - old.get("sold", session["sold"])
         out.append(
@@ -281,16 +292,23 @@ def diff_against(prev: dict | None, current: list[dict]) -> list[dict]:
 
 
 def print_report(current: list[dict], purchases: list[dict], taken_at: str) -> None:
-    print(f"\nСнимок {taken_at}: сеансов {len(current)}")
-    total_seats = sum(s["total"] for s in current)
-    total_sold = sum(s["sold"] for s in current)
+    measured = [s for s in current if (s.get("total") or 0) > 0]
+    empty = len(current) - len(measured)
+
+    print(f"\nСнимок {taken_at}: сеансов {len(current)} (из них с данными о местах {len(measured)})")
+    total_seats = sum((s.get("total") or 0) for s in measured)
+    total_sold = sum((s.get("sold") or 0) for s in measured)
     if total_seats:
         print(f"  мест всего {total_seats}, продано {total_sold} ({total_sold / total_seats * 100:.1f}%), свободно {total_seats - total_sold}")
-    top = sorted(current, key=lambda s: (s["sold"] - s["free"]), reverse=True)[:5]
+    if empty:
+        print(f"  без виджета (распродано или продажи не открыты): {empty}")
+
+    top = sorted(measured, key=lambda s: ((s.get("sold") or 0) - (s.get("free") or 0)), reverse=True)[:5]
     print("  самые заполненные:")
     for session in top:
-        fill = session["sold"] / session["total"] * 100 if session["total"] else 0
-        print(f"    {session['date_iso']} {session['time']} {session['title'][:40]:42} {session['sold']:4}/{session['total']:<4} {fill:5.1f}%")
+        seats = session.get("total") or 0
+        fill = (session.get("sold") or 0) / seats * 100 if seats else 0
+        print(f"    {session['date_iso']} {session['time']} {session['title'][:40]:42} {session.get('sold') or 0:4}/{seats:<4} {fill:5.1f}%")
     if purchases:
         bought = sum(p["purchased"] for p in purchases)
         print(f"  куплено с прошлого снимка: {bought}")
@@ -382,6 +400,10 @@ def main() -> int:
         for index, session in enumerate(sessions, start=1):
             label = f"{session['date_iso']} {session['time']} {session['title'][:40]}".strip()
             print(f"  [{index}/{len(sessions)}] {label or session['seance_id']}")
+            if not session.get("seance_id"):
+                session.update({"sold": None, "free": None, "total": None, "free_by_color": []})
+                measured.append(session)
+                continue
             try:
                 data = measure(page, session["seance_id"], args.headful)
             except Exception as exc:  # noqa: BLE001
