@@ -21,8 +21,8 @@ def _load() -> dict:
 
 def _digest(snapshot: dict) -> dict:
     sessions = snapshot.get("sessions") or []
-    total = sum(s.get("total", 0) for s in sessions)
-    sold = sum(s.get("sold", 0) for s in sessions)
+    total = sum((s.get("total") or 0) for s in sessions)
+    sold = sum((s.get("sold") or 0) for s in sessions)
     return {
         "taken_at": snapshot.get("taken_at", ""),
         "sessions": len(sessions),
@@ -51,12 +51,12 @@ def ticket_sales():
 
     latest = []
     for session in last.get("sessions") or []:
-        fallback = known.get(str(session.get("seance_id")), {})
+        fallback = known.get(str(session.get("seance_id") or session.get("key")), {})
         for field in ("title", "date_iso", "time", "venue"):
             if not session.get(field) and fallback.get(field):
                 session[field] = fallback[field]
-        total = session.get("total", 0)
-        sold = session.get("sold", 0)
+        total = session.get("total") or 0
+        sold = session.get("sold") or 0
         latest.append(
             {
                 "seance_id": session.get("seance_id"),
@@ -66,8 +66,10 @@ def ticket_sales():
                 "venue": session.get("venue", ""),
                 "total": total,
                 "sold": sold,
-                "free": max(total - sold, 0),
+                "free": max(total - sold, 0) if total else 0,
                 "fill": round(sold / total * 100, 1) if total else None,
+                "sold_out": bool(session.get("sold_out")),
+                "measured": total > 0,
             }
         )
     latest.sort(key=lambda item: (item.get("date_iso") or "", item.get("time") or ""))
@@ -79,7 +81,10 @@ def ticket_sales():
             old = before.get(str(session["seance_id"]))
             if old is None:
                 continue
-            purchased = session["sold"] - old.get("sold", session["sold"])
+            old_sold = old.get("sold")
+            if old_sold is None or session.get("sold") is None:
+                continue
+            purchased = session["sold"] - old_sold
             purchases.append(
                 {
                     "seance_id": session["seance_id"],

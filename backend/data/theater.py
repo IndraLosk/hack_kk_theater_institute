@@ -179,17 +179,33 @@ def by_weekday(records):
     ]
 
 def by_month(records):
-    groups = defaultdict(lambda: {"revenue": 0, "profit": 0, "tickets": 0, "shows": 0})
+    groups = defaultdict(lambda: {
+        "revenue": 0, "profit": 0, "tickets": 0, "shows": 0,
+        "plan_revenue": 0, "plan_tickets": 0, "_fills": [],
+    })
     for r in records:
         if r["event_type"] not in ("commercial", "special") or not r["date"]:
             continue
         key = r["date"][:7]
-        groups[key]["revenue"] += r["fact_revenue"] or 0
-        groups[key]["profit"] += r["profit"] or 0
-        groups[key]["tickets"] += r["fact_tickets"] or 0
-        groups[key]["shows"] += 1
-    return [{"month": k, **v} for k, v in sorted(groups.items())]
+        g = groups[key]
+        g["revenue"] += r["fact_revenue"] or 0
+        g["profit"] += r["profit"] or 0
+        g["tickets"] += r["fact_tickets"] or 0
+        g["plan_revenue"] += r["plan_revenue"] or 0
+        g["plan_tickets"] += r["plan_tickets"] or 0
+        g["shows"] += 1
+        if r["fill_pct"] is not None:
+            g["_fills"].append(r["fill_pct"])
 
+    result = []
+    for month, g in sorted(groups.items()):
+        fills = g.pop("_fills")
+        g["avg_fill"] = round(sum(fills) / len(fills), 1) if fills else None
+        g["avg_ticket_price"] = round(g["revenue"] / g["tickets"], 0) if g["tickets"] else None
+        g["revenue_plan_pct"] = round(g["revenue"] / g["plan_revenue"] * 100, 1) if g["plan_revenue"] else None
+        g["tickets_plan_pct"] = round(g["tickets"] / g["plan_tickets"] * 100, 1) if g["plan_tickets"] else None
+        result.append({"month": month, **g})
+    return result
 
 def heatmap(records):
     groups = defaultdict(list)

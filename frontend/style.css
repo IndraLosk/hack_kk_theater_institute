@@ -26,6 +26,10 @@
   --ticket-label: #8a7a5a;
   --ticket-ink: #2a2418;
   --heat-empty: #f1f3f7;
+  --profit-bg: #fce9d2;
+  --profit-border: #b39a6a;
+  --profit-label: #6e5b34;
+  --profit-ink: #1f1a10;
 }
 
 [data-theme="dark"] {
@@ -55,6 +59,10 @@
   --ticket-label: #bfa084;
   --ticket-ink: #f6eee4;
   --heat-empty: #262223;
+  --profit-bg: #3a2418;
+  --profit-border: #8a6647;
+  --profit-label: #d9b48a;
+  --profit-ink: #fdf3e4;
 }
 
 * { box-sizing: border-box; }
@@ -1007,9 +1015,21 @@ input[type="file"] { display: none; }
 /* ---------- Сетка KPI ---------- */
 .kpi-grid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-bottom: 8px;
+}
+
+@media (max-width: 980px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 700px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .kpi-grid { grid-template-columns: 1fr; }
 }
 
 /* ---------- Театральный билет ---------- */
@@ -1019,7 +1039,7 @@ input[type="file"] { display: none; }
   background: var(--ticket-bg);
   border: 1.5px solid var(--ticket-border);
   border-radius: 12px;
-  padding: 18px 32px 16px 20px;
+  padding: clamp(12px, 1.1vw, 18px) clamp(18px, 2.2vw, 32px) clamp(10px, 1vw, 16px) clamp(14px, 1.4vw, 20px);
   box-shadow: 0 4px 12px rgba(120, 90, 40, 0.06);
   overflow: hidden;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -1039,7 +1059,7 @@ input[type="file"] { display: none; }
 }
 
 .kpi-card.ticket .kpi-label {
-  font-size: 12px;
+  font-size: clamp(10px, 0.8vw, 12px);
   color: var(--ticket-label);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1047,7 +1067,7 @@ input[type="file"] { display: none; }
 }
 
 .kpi-card.ticket .kpi-value {
-  font-size: clamp(24px, 2.8vw, 32px);
+  font-size: clamp(18px, 1.75vw, 30px);
   font-weight: 800;
   margin-top: 8px;
   color: var(--ticket-ink);
@@ -1057,7 +1077,7 @@ input[type="file"] { display: none; }
 }
 
 .kpi-card.ticket .kpi-sub {
-  font-size: 12px;
+  font-size: clamp(10px, 0.82vw, 12px);
   color: var(--ticket-label);
   margin-top: 6px;
   line-height: 1.3;
@@ -1088,7 +1108,7 @@ input[type="file"] { display: none; }
   position: absolute;
   top: 4px;
   bottom: 4px;
-  right: 50px;
+  right: clamp(30px, 3.4vw, 50px);
   width: 0;
   border-left: 2px dashed var(--ticket-border);
   pointer-events: none;
@@ -1227,15 +1247,20 @@ input[type="file"] { display: none; }
 .upcoming-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 4px;
 }
 
 .upcoming-row {
   display: grid;
-  grid-template-columns: 58px 1fr;
+  grid-template-columns: 62px 1fr;
   gap: 14px;
   align-items: center;
+  padding: 9px 12px;
+  border-radius: 12px;
+  transition: background 0.18s ease;
 }
+
+.upcoming-row:hover { background: var(--accent-soft); }
 
 .upcoming-date {
   font-size: 13px;
@@ -1268,31 +1293,49 @@ input[type="file"] { display: none; }
 
 .upcoming-fill {
   margin-left: auto;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
   color: var(--accent);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
+.upcoming-fill.muted { color: var(--muted); font-weight: 600; }
+
 .upcoming-trophy {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
 }
 
 .upcoming-bar {
-  height: 10px;
+  height: 12px;
   border-radius: 999px;
   background: var(--accent-soft);
   overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.07);
 }
+
+.upcoming-bar.is-empty { background: var(--border); }
 
 .upcoming-bar > span {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent), var(--warm));
-  min-width: 2px;
+  box-shadow: 0 1px 3px rgba(177, 20, 25, 0.35);
+  min-width: 4px;
+  transition: width 0.45s ease;
 }
+
+.upcoming-row.is-soldout .upcoming-bar > span {
+  background: linear-gradient(90deg, #c9922f, #f4d085);
+  box-shadow: 0 1px 3px rgba(201, 146, 47, 0.45);
+}
+
+.upcoming-row.is-soldout .upcoming-fill { color: #c9922f; }
+
+[data-theme="dark"] .upcoming-row.is-soldout .upcoming-fill { color: #f4d085; }
 
 /* ---------- заполняемость залов: сводка ---------- */
 
@@ -1322,3 +1365,53 @@ input[type="file"] { display: none; }
   font-size: 13px;
   color: var(--muted);
 }
+.month-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 900px) {
+  .month-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.month-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.month-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.month-controls .field.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.dash-chart.tall { min-height: 300px; }
+
+/* ---------- Прибыль: акцентная карточка-билет ---------- */
+.kpi-card.ticket.kpi-profit {
+  background: var(--profit-bg);
+  border-color: var(--profit-border);
+  box-shadow: 0 6px 18px rgba(120, 90, 40, 0.14);
+}
+.kpi-card.ticket.kpi-profit .kpi-label { color: var(--profit-label); }
+.kpi-card.ticket.kpi-profit .kpi-value { color: var(--profit-ink); }
+.kpi-card.ticket.kpi-profit .kpi-sub   { color: var(--profit-label); }
+
+/* ---------- маски и ошибки полей модалки ---------- */
+
+.add-row input.is-invalid {
+  border-color: var(--error);
+  background: rgba(200, 16, 46, 0.06);
+  box-shadow: 0 0 0 2px rgba(200, 16, 46, 0.12);
+}
+
+[data-theme="dark"] .add-row input.is-invalid {
+  background: rgba(255, 107, 107, 0.12);
+  box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.18);
+}
+
+.add-row input::placeholder { color: var(--muted); opacity: 0.65; }

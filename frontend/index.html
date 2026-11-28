@@ -69,8 +69,8 @@
       </div>
       <div class="topbar-actions">
         <div class="tabs" role="tablist">
-          <button class="tab is-active" data-tab="chart" type="button">Графики</button>
-          <button class="tab" data-tab="dash" type="button">Дашборд</button>
+          <button class="tab is-active" data-tab="dash" type="button">Дашборд</button>
+          <button class="tab" data-tab="chart" type="button">Графики</button>
         </div>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
         <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
@@ -150,8 +150,8 @@
     </div>
     <div class="topbar-actions">
       <div class="tabs" role="tablist">
-        <button class="tab" data-tab="chart" type="button">Графики</button>
         <button class="tab is-active" data-tab="dash" type="button">Дашборд</button>
+        <button class="tab" data-tab="chart" type="button">Графики</button>
       </div>
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
       <button id="dash-add-data" class="button primary small" type="button">Добавить данные</button>
@@ -166,13 +166,27 @@
 
     <section class="dash-card">
       <h3>Динамика по месяцам: выручка и прибыль</h3>
-      <p class="hint muted small">Суммы за каждый месяц. Синяя линия — выручка, оранжевая — прибыль (сборы минус расходы).</p>
+      <p class="hint muted small">Выберите метрику, тип графика и дополнительные опции. Накопление имеет смысл только для сумм (выручка, прибыль, билеты), сравнение с планом - только там, где план есть.</p>
+
+      <div class="month-controls">
+        <div class="field"><span>Метрика</span><div id="month-metric"></div></div>
+        <div class="field"><span>Тип</span><div id="month-type"></div></div>
+        <label class="field month-toggle">
+          <span>Накопительный итог</span>
+          <input id="month-cumulative" type="checkbox">
+        </label>
+        <label class="field month-toggle">
+          <span>Сравнить с планом</span>
+          <input id="month-plan" type="checkbox">
+        </label>
+      </div>
+
       <div id="dash-month" class="dash-chart"></div>
     </section>
 
     <section class="dash-card">
       <h3>Репертуар: зрители по постановкам (топ-12)</h3>
-      <p class="hint muted small">Сколько билетов продано на каждую постановку за период. Чем длиннее полоса — тем популярнее спектакль.</p>
+      <p class="hint muted small">Сколько билетов продано на каждую постановку за период. Чем длиннее полоса - тем популярнее спектакль.</p>
       <div id="dash-plays" class="dash-chart"></div>
     </section>
 
@@ -202,14 +216,13 @@
 
       <section class="dash-card">
         <h3>Единичные мероприятия</h3>
-        <p class="hint muted small">Тематические показы, конкурсы, специальные события — один показ за период.</p>
+        <p class="hint muted small">Тематические показы, конкурсы, специальные события - один показ за период.</p>
         <div id="single-list" class="single-list"></div>
       </section>
     </div>
 
     <section class="dash-card" id="hall-fill-card">
       <h3>Заполняемость залов за 10 дней</h3>
-      <p class="hint muted small">Снимки Intickets: сколько мест выкуплено на сеансы в ближайшие 10 дней.</p>
       <div class="fill-summary">
         <div id="fill-total" class="fill-total">—</div>
         <div class="fill-summary__info">

@@ -1275,11 +1275,8 @@ function openCharts(dataset) {
   if (dashMeta) dashMeta.textContent = metaText;
 
   els.uploadView.classList.add("hidden");
-  els.chartsView.classList.remove("hidden");
-  document.getElementById("view-dash")?.classList.add("hidden");
-  setActiveTab("chart");
-
   resetCharts(1);
+  showDash();
 }
 
 const compareModePicker = new Picker(document.getElementById("compare-mode-picker"), {
@@ -1388,6 +1385,195 @@ function insertAddRow(row) {
   els.addColumns.insertBefore(row, actions || null);
 }
 
+/* ---------- маски и проверки полей «Добавить данные» ---------- */
+
+const WEEKDAY_LABELS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+function columnKind(name) {
+  const value = String(name || "").toLowerCase();
+  if (value.startsWith("дата")) return "date";
+  if (value.includes("день недели")) return "weekday";
+  if (value.startsWith("время")) return "time";
+  if (value.includes("%") || value.includes("заполняемост")) return "percent";
+  if (/(кол-во|количество|сумма|гонорар|прибыль|расходы|сбор|реализовано|рао)/.test(value)) return "number";
+  return "text";
+}
+
+function maskDate(value) {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  let out = digits.slice(0, 2);
+  if (digits.length > 2) out += "." + digits.slice(2, 4);
+  if (digits.length > 4) out += "." + digits.slice(4, 8);
+  return out;
+}
+
+function parseDateText(value) {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  const ok =
+    date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  return ok ? date : null;
+}
+
+function maskTime(value) {
+  const digits = value.replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+}
+
+function isValidTime(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
+  if (!match) return false;
+  return Number(match[1]) < 24 && Number(match[2]) < 60;
+}
+
+function parseNumber(value) {
+  const text = String(value || "")
+    .replace(/\s|\u00a0/g, "")
+    .replace(",", ".");
+  if (!text || !/^-?\d+(\.\d+)?$/.test(text)) return NaN;
+  return Number(text);
+}
+
+function normalizeWeekday(value) {
+  const text = String(value || "").replace(/[^а-яё]/gi, "").slice(0, 2).toLowerCase();
+  if (!text) return "";
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function weekdayFromDate(date) {
+  return date ? WEEKDAY_LABELS[date.getDay()] : "";
+}
+
+function fieldHint(kind) {
+  switch (kind) {
+    case "date":
+      return { placeholder: "ДД.ММ.ГГГГ", max: 10, mode: "numeric" };
+    case "time":
+      return { placeholder: "ЧЧ:ММ", max: 5, mode: "numeric" };
+    case "weekday":
+      return { placeholder: "Пн", max: 2, mode: "text" };
+    case "percent":
+      return { placeholder: "0–100", max: 12, mode: "decimal" };
+    case "number":
+      return { placeholder: "0", max: 15, mode: "decimal" };
+    default:
+      return { placeholder: "—", max: 120, mode: "text" };
+  }
+}
+
+function refreshFieldHints(input) {
+  const kind = input.dataset.kind || "text";
+  const hint = fieldHint(kind);
+  input.placeholder = hint.placeholder;
+  input.maxLength = hint.max;
+  input.inputMode = hint.mode;
+}
+
+function setFieldError(input, message) {
+  input.classList.toggle("is-invalid", Boolean(message));
+  input.setCustomValidity(message || "");
+  input.title = message || "";
+}
+
+function validateField(input) {
+  const kind = input.dataset.kind || "text";
+  const value = input.value.trim();
+
+  if (!value) {
+    setFieldError(input, "");
+    return true;
+  }
+
+  if (kind === "date" && !parseDateText(value)) {
+    setFieldError(input, "Дата в формате ДД.ММ.ГГГГ, например 30.09.2025");
+    return false;
+  }
+  if (kind === "time" && !isValidTime(value)) {
+    setFieldError(input, "Время в формате ЧЧ:ММ, например 19:00");
+    return false;
+  }
+  if (kind === "weekday" && !WEEKDAY_LABELS.includes(value)) {
+    setFieldError(input, "День недели: Пн, Вт, Ср, Чт, Пт, Сб или Вс");
+    return false;
+  }
+  if (kind === "percent") {
+    const number = parseNumber(value);
+    if (!Number.isFinite(number) || number < 0 || number > 100) {
+      setFieldError(input, "Процент — число от 0 до 100");
+      return false;
+    }
+  }
+  if (kind === "number") {
+    const number = parseNumber(value);
+    if (!Number.isFinite(number) || number < 0) {
+      setFieldError(input, "Только число, не меньше нуля");
+      return false;
+    }
+  }
+  if (kind === "text" && value.length < 2) {
+    setFieldError(input, "Слишком короткое значение");
+    return false;
+  }
+
+  setFieldError(input, "");
+  return true;
+}
+
+function autofillWeekday(dateInput) {
+  const date = parseDateText(dateInput.value.trim());
+  if (!date) return;
+  const weekdayInput = els.addColumns.querySelector('input[data-kind="weekday"]');
+  if (!weekdayInput || weekdayInput.disabled) return;
+  if (weekdayInput.value.trim()) return;
+  weekdayInput.value = weekdayFromDate(date);
+}
+
+function decorateField(input, kind) {
+  input.dataset.kind = kind;
+  refreshFieldHints(input);
+
+  input.addEventListener("input", () => {
+    const current = input.dataset.kind || "text";
+    if (current === "date") input.value = maskDate(input.value);
+    if (current === "time") input.value = maskTime(input.value);
+    if (current === "weekday") input.value = normalizeWeekday(input.value);
+    if (current === "number" || current === "percent") {
+      input.value = input.value.replace(/[^\d\s,.]/g, "");
+    }
+    validateField(input);
+    if (current === "date") autofillWeekday(input);
+  });
+
+  input.addEventListener("blur", () => {
+    const current = input.dataset.kind || "text";
+    if (current === "number" || current === "percent") {
+      const number = parseNumber(input.value);
+      if (Number.isFinite(number)) input.value = String(number).replace(".", ",");
+    }
+    validateField(input);
+  });
+}
+
+function validateAddForm() {
+  const inputs = [...els.addColumns.querySelectorAll(".add-row:not(.is-removed) input")].filter(
+    (input) => !input.classList.contains("add-new-name") && !input.disabled,
+  );
+  const invalid = inputs.filter((input) => !validateField(input));
+  if (!invalid.length) return true;
+
+  const row = invalid[0].closest(".add-row");
+  const title = row?.dataset.column || row?.querySelector(".add-new-name")?.value?.trim() || "поле";
+  setAddStatus(`Проверьте «${title}»: ${invalid[0].title}`, "error");
+  invalid[0].focus();
+  invalid[0].scrollIntoView({ block: "center" });
+  return false;
+}
+
 function columnRow(name) {
   const row = document.createElement("div");
   row.className = "add-row";
@@ -1411,7 +1597,7 @@ function columnRow(name) {
 
   const input = document.createElement("input");
   input.type = "text";
-  input.placeholder = "—";
+  decorateField(input, columnKind(name));
 
   row.append(title, input);
   return row;
@@ -1449,6 +1635,13 @@ function newColumnRow() {
   valueInput.type = "text";
   valueInput.className = "add-new-value";
   valueInput.placeholder = "Значение";
+  decorateField(valueInput, "text");
+
+  nameInput.addEventListener("input", () => {
+    valueInput.dataset.kind = columnKind(nameInput.value);
+    refreshFieldHints(valueInput);
+    validateField(valueInput);
+  });
 
   const remove = document.createElement("button");
   remove.type = "button";
@@ -1482,6 +1675,13 @@ function addColumnPair(name = "", value = "") {
   valueInput.className = "add-new-value";
   valueInput.placeholder = "Значение";
   valueInput.value = value;
+  decorateField(valueInput, columnKind(name));
+
+  nameInput.addEventListener("input", () => {
+    valueInput.dataset.kind = columnKind(nameInput.value);
+    refreshFieldHints(valueInput);
+    validateField(valueInput);
+  });
 
   row.append(nameInput, valueInput);
   insertAddRow(row);
@@ -1595,6 +1795,8 @@ async function saveAddRow() {
     setAddStatus(isNew ? "Укажите название листа" : "Выберите лист", "error");
     return;
   }
+
+  if (!validateAddForm()) return;
 
   const { columns, addColumns, removeColumns } = collectAddColumns();
   if (!columns.length && !addColumns.length && !removeColumns.length) {
@@ -1909,8 +2111,8 @@ async function loadDashboard(file) {
   }
 }
 
-function kpiCard(label, value, sub) {
-  return `<div class="kpi-card ticket">
+function kpiCard(label, value, sub, extraClass = "") {
+  return `<div class="kpi-card ticket${extraClass ? " " + extraClass : ""}">
     <div class="ticket-frame"></div>
     <div class="ticket-tear"></div>
     <div class="kpi-label">${escapeHtml(label)}</div>
@@ -1934,9 +2136,9 @@ function renderDashboard() {
     kpiCard("Показов", kpi.shows, "коммерческих + специальных"),
     kpiCard("Продано билетов", formatValue(kpi.tickets)),
     kpiCard("Выручка", formatValue(kpi.revenue), "₽"),
-    kpiCard("Прибыль", formatValue(kpi.profit), "сборы − расходы"),
+    kpiCard("Прибыль", formatValue(kpi.profit), "сборы - расходы", "kpi-profit"),
     kpiCard("Ср. заполняемость", kpi.avg_fill != null ? `${kpi.avg_fill}%` : "—"),
-    kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "—", "₽ / билет"),
+    kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "-", "₽ / билет"),
     ].join("");
 
   const plans = document.getElementById("dash-plans");
@@ -1951,44 +2153,158 @@ function renderDashboard() {
   renderWeekdayChart(weekday || []);
 }
 
+const MONTH_METRICS = [
+  { value: "revenue", label: "Выручка, ₽", allowCumulative: true, planField: "revenue_plan_pct" },
+  { value: "profit", label: "Прибыль, ₽", allowCumulative: true, planField: null },
+  { value: "tickets", label: "Продано билетов", allowCumulative: true, planField: "tickets_plan_pct" },
+  { value: "avg_fill", label: "Средняя заполняемость, %", allowCumulative: false, planField: null },
+  { value: "avg_ticket_price", label: "Средняя цена билета, ₽", allowCumulative: false, planField: null },
+];
+
+const MONTH_TYPES = [
+  { value: "line", label: "Линия" },
+  { value: "bar", label: "Столбцы" },
+  { value: "area", label: "Область" },
+];
+
+const monthState = { metric: "revenue", type: "line", cumulative: false, comparePlan: false };
+
+const monthMetricPicker = new Picker(document.getElementById("month-metric"), {
+  onChange: (v) => { monthState.metric = v; renderMonthChart(dashState.data?.month || []); },
+});
+const monthTypePicker = new Picker(document.getElementById("month-type"), {
+  onChange: (v) => { monthState.type = v; renderMonthChart(dashState.data?.month || []); },
+});
+
+monthMetricPicker.setOptions(MONTH_METRICS, monthState.metric);
+monthTypePicker.setOptions(MONTH_TYPES, monthState.type);
+
+document.getElementById("month-cumulative").addEventListener("change", (e) => {
+  monthState.cumulative = e.target.checked;
+  renderMonthChart(dashState.data?.month || []);
+});
+document.getElementById("month-plan").addEventListener("change", (e) => {
+  monthState.comparePlan = e.target.checked;
+  renderMonthChart(dashState.data?.month || []);
+});
+
+function updateMonthControls(metricCfg) {
+  const cumWrap = document.getElementById("month-cumulative").closest(".field");
+  const planWrap = document.getElementById("month-plan").closest(".field");
+  const cumCb = document.getElementById("month-cumulative");
+  const planCb = document.getElementById("month-plan");
+
+  const cumAllowed = Boolean(metricCfg?.allowCumulative);
+  cumWrap.classList.toggle("is-disabled", !cumAllowed);
+  if (!cumAllowed) { cumCb.checked = false; monthState.cumulative = false; }
+
+  const planAllowed = Boolean(metricCfg?.planField);
+  planWrap.classList.toggle("is-disabled", !planAllowed);
+  if (!planAllowed) { planCb.checked = false; monthState.comparePlan = false; }
+}
+
 function renderMonthChart(rows) {
   const box = dashEls.month;
   box.innerHTML = "";
+
+  const metricCfg = MONTH_METRICS.find((m) => m.value === monthState.metric) || MONTH_METRICS[0];
+  updateMonthControls(metricCfg);
+
   if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
 
+  // серия основной метрики
+  let series = [];
+  let acc = 0;
+  const mainPoints = rows.map((r) => {
+    const v = r[monthState.metric] ?? 0;
+    if (monthState.cumulative) acc += v;
+    return { month: r.month, value: monthState.cumulative ? acc : v };
+  });
+  series.push({ name: metricCfg.label, color: COLORS[0], points: mainPoints });
+
+  // вторая линия — план, если включено
+  if (monthState.comparePlan && metricCfg.planField) {
+    // накопление плана невозможно (план — это %, а не сумма),
+    // поэтому при cumulative показываем план только как горизонтальную линию 100%
+    if (!monthState.cumulative) {
+      series.push({
+        name: "План, %",
+        color: COLORS[1],
+        points: rows.map((r) => ({ month: r.month, value: r[metricCfg.planField] ?? 0 })),
+        dashed: true,
+      });
+    }
+  }
+
+  // ось Y
+  let maxY;
+  if (monthState.cumulative && monthState.comparePlan) maxY = 100;
+  else maxY = Math.max(...series.flatMap((s) => s.points.map((p) => p.value)), 1);
+
   const width = Math.max(box.clientWidth, 360);
-  const height = 260;
-  const pad = { top: 14, right: 20, bottom: 56, left: 80 };
+  const height = 320;
+  const pad = { top: 36, right: 30, bottom: 60, left: 90 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
-  const max = Math.max(...rows.flatMap((r) => [r.revenue, r.profit]), 1);
-  const x = (i) => pad.left + (pw / Math.max(rows.length - 1, 1)) * i;
-  const y = (v) => pad.top + ph - (v / max) * ph;
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
-  [["revenue", COLORS[0], "Выручка"], ["profit", COLORS[1], "Прибыль"]].forEach(([key, color]) => {
-    const d = rows.map((r, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(r[key])}`).join(" ");
-    svg.appendChild(createSvg("path", { d, fill: "none", stroke: color, "stroke-width": 2 }));
-    rows.forEach((r, i) => {
-      const c = createSvg("circle", { cx: x(i), cy: y(r[key]), r: 3, fill: color });
+  const xAt = (i) => pad.left + (pw / Math.max(rows.length, 1)) * (i + 0.5);
+  const yAt = (v) => pad.top + ph - (v / maxY) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
+
+  // сетка и деления
+  const step = niceStep(maxY, 5);
+  const top = Math.ceil(maxY / step) * step;
+  for (let v = 0; v <= top + step * 0.001; v += step) {
+    const y = yAt(v);
+    svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: y, y2: y, stroke: "#eceff4" }));
+    svg.appendChild(svgText(pad.left - 10, y + 4, formatValue(v), { "text-anchor": "end", fill: "#6b7480", "font-size": 11 }));
+  }
+
+  // ось X — месяцы
+  rows.forEach((r, i) => {
+    svg.appendChild(svgText(xAt(i), height - 30, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  });
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  const yLbl = svgText(20, pad.top + ph / 2, metricCfg.label, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 });
+  yLbl.setAttribute("transform", `rotate(-90 20 ${pad.top + ph / 2})`);
+  svg.appendChild(yLbl);
+
+  // отрисовка серий
+  series.forEach((s) => {
+    const pts = s.points.map((p, i) => ({ x: xAt(i), y: yAt(p.value), value: p.value, label: p.month }));
+
+    if (monthState.type === "bar" && !s.dashed) {
+      const bw = Math.max(6, (pw / rows.length) * 0.55);
+      pts.forEach((pt) => {
+        const h = Math.max(pad.top + ph - pt.y, 0);
+        const rect = createSvg("rect", { x: pt.x - bw / 2, y: pt.y, width: bw, height: h, fill: s.color, opacity: 0.85, rx: 2 });
+        const t = document.createElementNS(SVG_NS, "title");
+        t.textContent = `${pt.label}: ${formatValue(pt.value)}`;
+        rect.appendChild(t);
+        svg.appendChild(rect);
+      });
+      return;
+    }
+
+    if (monthState.type === "area" && !s.dashed && series.length === 1) {
+      const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+      svg.appendChild(createSvg("path", { d: `${d} L ${pts[pts.length - 1].x} ${pad.top + ph} L ${pts[0].x} ${pad.top + ph} Z`, fill: s.color, opacity: 0.15 }));
+    }
+
+    const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+    svg.appendChild(createSvg("path", {
+      d, fill: "none", stroke: s.color, "stroke-width": 2,
+      ...(s.dashed ? { "stroke-dasharray": "6 4" } : {}),
+    }));
+    pts.forEach((p) => {
+      const c = createSvg("circle", { cx: p.x, cy: p.y, r: 3, fill: s.color });
       const t = document.createElementNS(SVG_NS, "title");
-      t.textContent = `${r.month} ${key === "revenue" ? "выручка" : "прибыль"}: ${formatValue(r[key])}`;
+      t.textContent = `${p.label}: ${formatValue(p.value)}`;
       c.appendChild(t);
       svg.appendChild(c);
     });
   });
-  rows.forEach((r, i) => {
-    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
-  });
-
-  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", {
-    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
-  }));
-  const monthYLabel = svgText(16, pad.top + ph / 2, "Сумма, ₽", {
-    "text-anchor": "middle", fill: "var(--muted)", "font-size": 11,
-  });
-  monthYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
-  svg.appendChild(monthYLabel);
 
   box.appendChild(svg);
 }
@@ -2002,11 +2318,10 @@ function renderPlaysChart(rows) {
   const width = Math.max(box.clientWidth, 360);
   const rowH = 22;
   const height = top.length * rowH + 40;
-  const pad = { top: 10, right: 20, bottom: 40, left: 220 };
+  const pad = { top: 10, right: 70, bottom: 40, left: 220 };
   const pw = width - pad.left - pad.right;
   const max = Math.max(...top.map((r) => r.tickets), 1);
-
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   top.forEach((r, i) => {
     const y = pad.top + i * rowH;
     const w = (r.tickets / max) * pw;
@@ -2171,7 +2486,7 @@ function renderWeekdayChart(rows) {
   const max = Math.max(...rows.map((r) => r.avg_fill || 0), 1);
   const bw = Math.max(10, (pw / rows.length) * 0.6);
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   rows.forEach((r, i) => {
     const x = pad.left + (pw / rows.length) * (i + 0.5);
     const h = ((r.avg_fill || 0) / max) * ph;
@@ -2341,7 +2656,7 @@ function renderTimeline(box, shows, emptyText) {
   const x = (i) => pad.left + (pw / Math.max(shows.length - 1, 1)) * i;
   const y = (v) => pad.top + ph - (v / max) * ph;
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   const d = shows.map((s, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(s.fill || 0)}`).join(" ");
   svg.appendChild(createSvg("path", { d, fill: "none", stroke: COLORS[0], "stroke-width": 2 }));
 
@@ -2424,23 +2739,54 @@ function hallFillSessions() {
   const today = new Date().toISOString().slice(0, 10);
   const until = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  return (ticketState.data?.latest || [])
+  const all = ticketState.data?.latest || [];
+
+  // вместимость зала по названию спектакля — чтобы распроданные сеансы
+  // тоже считались как 100 %, даже если виджета на них уже нет
+  const capacityByTitle = new Map();
+  all.forEach((row) => {
+    const seats = Number(row.total) || 0;
+    const key = (row.title || "").trim().toLowerCase();
+    if (seats && key && !capacityByTitle.has(key)) capacityByTitle.set(key, seats);
+  });
+
+  return all
     .filter((row) => row.date_iso && row.date_iso >= today && row.date_iso <= until)
+    .map((row) => {
+      const key = (row.title || "").trim().toLowerCase();
+      const ownSeats = Number(row.total) || 0;
+      const seats = ownSeats || capacityByTitle.get(key) || 0;
+      const soldOut = Boolean(row.sold_out) || (Number(row.fill) || 0) >= 99.95;
+      const sold = soldOut ? seats : Number(row.sold) || 0;
+      // «билетов нет» = 100 %, даже если виджета уже нет и вместимость неизвестна
+      const fill = seats
+        ? Math.max(0, Math.min(100, (sold / seats) * 100))
+        : soldOut
+          ? 100
+          : null;
+      return { ...row, seats, soldOut, sold, fill };
+    })
     .sort((a, b) => `${a.date_iso} ${a.time}`.localeCompare(`${b.date_iso} ${b.time}`));
 }
 
 function hallFillRow(row) {
-  const fill = Math.max(0, Math.min(100, Number(row.fill) || 0));
+  const fill = row.fill == null ? 0 : Math.max(0, Math.min(100, row.fill));
   const trophy = fill >= 99.95 ? `<span class="upcoming-trophy" title="Зал выкуплен">🏆</span>` : "";
-  return `<div class="upcoming-row">
+  const hasSeats = row.seats > 0;
+  const full = fill >= 99.95;
+  const fillText = hasSeats || full ? formatFillPercent(fill) : "нет данных";
+  const classes = ["upcoming-row"];
+  if (full) classes.push("is-soldout");
+
+  return `<div class="${classes.join(" ")}">
     <div class="upcoming-date">${escapeHtml(upcomingDate(row.date_iso))}<span>${escapeHtml(row.time || "")}</span></div>
     <div class="upcoming-body">
       <div class="upcoming-head">
         <span class="upcoming-title">${escapeHtml(row.title || "Сеанс")}</span>
-        <span class="upcoming-fill">${escapeHtml(formatFillPercent(fill))}</span>
+        <span class="upcoming-fill ${hasSeats ? "" : "muted"}">${escapeHtml(fillText)}</span>
         ${trophy}
       </div>
-      <div class="upcoming-bar"><span style="width:${fill}%"></span></div>
+      <div class="upcoming-bar${hasSeats || full ? "" : " is-empty"}"><span style="width:${fill}%"></span></div>
     </div>
   </div>`;
 }
@@ -2463,11 +2809,17 @@ function renderHallFill() {
   }
 
   const sold = sessions.reduce((sum, row) => sum + (Number(row.sold) || 0), 0);
-  const seats = sessions.reduce((sum, row) => sum + (Number(row.total) || 0), 0);
+  const seats = sessions.reduce((sum, row) => sum + (Number(row.seats) || 0), 0);
   const fill = seats ? (sold / seats) * 100 : 0;
+  const soldOutCount = sessions.filter((row) => row.soldOut).length;
 
   total.textContent = formatFillPercent(fill);
-  meta.textContent = `${sessions.length} ${plural(sessions.length, "сеанс", "сеанса", "сеансов")} · продано ${formatValue(sold)} из ${formatValue(seats)} мест`;
+  const parts = [
+    `${sessions.length} ${plural(sessions.length, "сеанс", "сеанса", "сеансов")}`,
+    `продано ${formatValue(sold)} из ${formatValue(seats)} мест`,
+  ];
+  if (soldOutCount) parts.push(`выкуплено полностью: ${soldOutCount}`);
+  meta.textContent = parts.join(" · ");
 
   toggle.hidden = false;
   toggle.textContent = hallFillState.open ? "Свернуть" : "Развернуть";
