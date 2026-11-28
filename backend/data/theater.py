@@ -8,6 +8,7 @@ RAO_RE = re.compile(r"\bРАО\b", re.IGNORECASE)
 
 # имена после header_names(): "Плановый сбор, Кол-во" и т.д.
 # правый блок — по позиции от конца строки (шапка там сдвинута)
+
 COLS = {
     "date":         ("дата",),
     "time":         ("время",),
@@ -16,11 +17,10 @@ COLS = {
     "plan_revenue": ("плановый сбор, сумма",),
     "fact_tickets": ("итого реализовано, кол",),
     "fact_revenue": ("итого реализовано, сумма",),
-    "expenses":     ("-6",),
-    "fee":          ("-5",),
-    "profit":       ("-4",),
-    "note":         ("-3",),
-    "fill":         ("-2",),
+    "expenses":     ("расходы, %",),
+    "fee":          ("расходы, гонорар",),
+    "profit":       ("прибыль",),
+    "fill":         ("заполненности зала",),
 }
 
 
@@ -68,13 +68,13 @@ def _index_map(columns):
     names = [c["name"].lower() for c in columns]
     result = {}
     for key, needles in COLS.items():
-        needle = needles[0]
-        if needle.startswith("-") and needle[1:].isdigit():
-            result[key] = len(columns) + int(needle)
-            continue
+        if key == "date":
+            i = next((i for i, c in enumerate(columns) if c["type"] == "date"), None)
+            if i is not None:
+                result[key] = i
+                continue
         result[key] = next((i for i, n in enumerate(names) if any(x in n for x in needles)), None)
     return result
-
 
 def build_records(dataset):
     records = []
@@ -88,8 +88,10 @@ def build_records(dataset):
 
         for i, row in enumerate(rows):
             name = row[idx["name"]] if idx["name"] is not None else None
-            if not name:
+            if not isinstance(name, str) or not name.strip():
                 continue
+
+            clean_name, is_premiere = split_name(name) 
 
             tickets = _num(row[idx["fact_tickets"]]) if idx["fact_tickets"] is not None else None
             revenue = _num(row[idx["fact_revenue"]]) if idx["fact_revenue"] is not None else None
@@ -99,10 +101,11 @@ def build_records(dataset):
                 "date": iso,
                 "time": (row[idx["time"]] if idx["time"] is not None else None) or "19:00",
                 "weekday": weekday_of(iso) if iso else None,
-                "name": str(name).strip(),
-                "note": row[idx["note"]] if idx["note"] is not None else None,
-                "is_premiere": bool(PREMIERE_RE.search(str(name))),
-                "is_rao": bool(RAO_RE.search(str(name))),
+                "name": clean_name,
+                "raw_name": name.strip(),
+                "note": row[idx["note"]] if idx.get("note") is not None else None,
+                "is_premiere": is_premiere,
+                "is_rao": bool(RAO_RE.search(name)),
                 "event_type": classify(name, tickets, revenue),
                 "plan_tickets": _num(row[idx["plan_tickets"]]) if idx["plan_tickets"] is not None else None,
                 "plan_revenue": _num(row[idx["plan_revenue"]]) if idx["plan_revenue"] is not None else None,
@@ -114,7 +117,6 @@ def build_records(dataset):
                 "fill_pct": fills[i],
             })
     return records
-
 
 def kpi_summary(records):
     rows = [r for r in records if r["event_type"] in ("commercial", "special")]
@@ -159,16 +161,19 @@ def by_play(records):
         })
     return sorted(out, key=lambda x: x["revenue"], reverse=True)
 
-
 def by_weekday(records):
     names = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
     groups = defaultdict(list)
     for r in records:
-        if r["event_type"] in ("commercial", "special") and r["weekday"] is not None:
-            groups[r["weekday"]].append(r["fill_pct"])
-    return [{"weekday": names[d], "avg_fill": round(sum(v) / len(v), 1) if v else None}
-            for d, v in sorted(groups.items())]
-
+        if r["event_type"] not in ("commercial", "special"):
+            continue
+        if r["weekday"] is None or r["fill_pct"] is None:
+            continue
+        groups[r["weekday"]].append(r["fill_pct"])
+    return [
+        {"weekday": names[d], "avg_fill": round(sum(v) / len(v), 1) if v else None}
+        for d, v in sorted(groups.items())
+    ]
 
 def by_month(records):
     groups = defaultdict(lambda: {"revenue": 0, "profit": 0, "tickets": 0, "shows": 0})
@@ -188,8 +193,39 @@ def heatmap(records):
     for r in records:
         if r["event_type"] not in ("commercial", "special"):
             continue
-        if r["weekday"] is None or not r["time"]:
+        if r["weekday"] is None or not r["time"] or r["fill_pct"] is None:
             continue
         groups[(r["weekday"], r["time"][:2] + ":00")].append(r["fill_pct"])
-    return [{"weekday": wd, "slot": slot, "avg_fill": round(sum(v) / len(v), 1)}
-            for (wd, slot), v in sorted(groups.items()) if v]
+    return [
+        {"weekday": wd, "slot": slot, "avg_fill": round(sum(v) / len(v), 1)}
+        for (wd, slot), v in sorted(groups.items()) if v
+    ]
+
+PREMIERE_TAIL_RE = re.compile(r"\.\s*премьера\s*$", re.IGNORECASE)
+
+def split_name(raw: str) -> tuple[str, bool]:
+    """'Три сестры. Премьера' -> ('Три сестры', True). 'Три сестры' -> ('Три сестры', False)."""
+    text = (raw or "").strip()
+    if PREMIERE_TAIL_RE.search(text):
+        return PREMIERE_TAIL_RE.sub("", text).strip(), True
+    return text, False
+
+def premieres(records):
+    """Список уникальных премьер с датой первого показа."""
+    groups = {}
+    for r in records:
+        if not r["is_premiere"] or not r["date"]:
+            continue
+        item = groups.setdefault(r["name"], {
+            "name": r["name"],
+            "raw_name": r["raw_name"],
+            "first_date": r["date"],
+            "last_date": r["date"],
+            "shows": 0,
+        })
+        item["shows"] += 1
+        if r["date"] < item["first_date"]:
+            item["first_date"] = r["date"]
+        if r["date"] > item["last_date"]:
+            item["last_date"] = r["date"]
+    return sorted(groups.values(), key=lambda x: x["first_date"])

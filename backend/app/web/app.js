@@ -1612,6 +1612,11 @@ function renderDashboard() {
   const { kpi, plays, weekday, month, heatmap } = dashState.data || {};
   if (!kpi) return;
 
+  if (!playOptionsLoaded) {
+    fillPlayPicker(plays || []);
+    loadPlayTimeline(playPicker.value);
+  }
+
   dashEls.kpi.innerHTML = [
     kpiCard("Показов", kpi.shows, "коммерческих + специальных"),
     kpiCard("Продано билетов", formatValue(kpi.tickets)),
@@ -1792,6 +1797,86 @@ document.querySelectorAll(".tab").forEach((tab) => {
 dashEls.back.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t.dataset.tab === "chart"));
   showCharts();
+});
+
+/* ---------- жизненный цикл постановки ---------- */
+
+const playPicker = new Picker(document.getElementById("play-picker"), {
+  onChange: () => {},
+});
+
+const playEls = {
+  box: document.getElementById("play-timeline"),
+  load: document.getElementById("play-load"),
+};
+
+let playOptionsLoaded = false;
+
+function fillPlayPicker(plays) {
+  const options = plays.map((p) => ({
+    value: p.name,
+    label: `${p.name} (${p.shows})`,
+  }));
+  playPicker.setOptions(options, options[0]?.value ?? null);
+  playOptionsLoaded = true;
+}
+
+async function loadPlayTimeline(name) {
+  if (!name || !dashState.file) return;
+  const response = await fetch(
+    `/api/play-timeline?file=${encodeURIComponent(dashState.file)}&name=${encodeURIComponent(name)}`
+  );
+  if (!response.ok) {
+    playEls.box.innerHTML = `<p class="empty">Не удалось загрузить</p>`;
+    return;
+  }
+  const data = await response.json();
+  renderTimeline(data.shows || []);
+}
+
+function renderTimeline(shows) {
+  const box = playEls.box;
+  box.innerHTML = "";
+  if (!shows.length) { box.innerHTML = `<p class="empty">Нет показов</p>`; return; }
+
+  const width = Math.max(box.clientWidth, 360);
+  const height = 240;
+  const pad = { top: 20, right: 20, bottom: 40, left: 60 };
+  const pw = width - pad.left - pad.right;
+  const ph = height - pad.top - pad.bottom;
+  const max = Math.max(...shows.map((s) => s.fill || 0), 100);
+  const x = (i) => pad.left + (pw / Math.max(shows.length - 1, 1)) * i;
+  const y = (v) => pad.top + ph - (v / max) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const d = shows.map((s, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(s.fill || 0)}`).join(" ");
+  svg.appendChild(createSvg("path", { d, fill: "none", stroke: COLORS[0], "stroke-width": 2 }));
+
+  shows.forEach((s, i) => {
+    const c = createSvg("circle", {
+      cx: x(i), cy: y(s.fill || 0),
+      r: s.is_premiere ? 7 : 4,
+      fill: s.is_premiere ? COLORS[1] : COLORS[0],
+      stroke: "#fff", "stroke-width": 1.5,
+    });
+    const t = document.createElementNS(SVG_NS, "title");
+    t.textContent = `${s.date}: ${s.fill}% · ${s.tickets} бил. · ${formatValue(s.revenue || 0)} ₽`;
+    c.appendChild(t);
+    svg.appendChild(c);
+  });
+
+  shows.forEach((s, i) => {
+    if (i % Math.ceil(shows.length / 8) !== 0) return;
+    svg.appendChild(svgText(x(i), height - 12, s.date?.slice(5) || "", {
+      "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
+    }));
+  });
+
+  box.appendChild(svg);
+}
+
+playEls.load.addEventListener("click", () => {
+  loadPlayTimeline(playPicker.value);
 });
 
 boot();
