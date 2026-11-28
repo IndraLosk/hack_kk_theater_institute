@@ -1600,7 +1600,9 @@ async function loadDashboard(file) {
 }
 
 function kpiCard(label, value, sub) {
-  return `<div class="kpi-card">
+  return `<div class="kpi-card ticket">
+    <div class="ticket-frame"></div>
+    <div class="ticket-tear"></div>
     <div class="kpi-label">${escapeHtml(label)}</div>
     <div class="kpi-value">${escapeHtml(String(value ?? "—"))}</div>
     ${sub ? `<div class="kpi-sub">${escapeHtml(sub)}</div>` : ""}
