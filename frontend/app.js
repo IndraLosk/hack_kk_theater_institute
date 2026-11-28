@@ -2133,7 +2133,13 @@ function renderDashboard() {
   }
 
   dashEls.kpi.innerHTML = [
-    kpiCard("Показов", kpi.shows, "коммерческих + специальных"),
+    kpiCard(
+      "Показов",
+      kpi.shows,
+      kpi.commercial_shows != null
+        ? `${kpi.commercial_shows} коммерческих · ${kpi.special_shows} специальных · ${kpi.free_shows} бесплатных`
+        : "коммерческих + специальных",
+    ),
     kpiCard("Продано билетов", formatValue(kpi.tickets)),
     kpiCard("Выручка", formatValue(kpi.revenue), "₽"),
     kpiCard("Прибыль", formatValue(kpi.profit), "сборы - расходы", "kpi-profit"),

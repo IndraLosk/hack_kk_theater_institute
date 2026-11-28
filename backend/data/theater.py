@@ -126,7 +126,10 @@ def kpi_summary(records):
     plan_rev, plan_tickets = s("plan_revenue"), s("plan_tickets")
     fills = [r["fill_pct"] for r in rows if r["fill_pct"] is not None]
     return {
-        "shows": len(rows),
+        "shows": len(records),
+        "commercial_shows": sum(r["event_type"] == "commercial" for r in records),
+        "special_shows": sum(r["event_type"] == "special" for r in records),
+        "free_shows": sum(r["event_type"] == "free" for r in records),
         "tickets": tickets,
         "revenue": revenue,
         "profit": s("profit"),
@@ -179,33 +182,52 @@ def by_weekday(records):
     ]
 
 def by_month(records):
-    groups = defaultdict(lambda: {
-        "revenue": 0, "profit": 0, "tickets": 0, "shows": 0,
-        "plan_revenue": 0, "plan_tickets": 0, "_fills": [],
-    })
+    groups = defaultdict(
+        lambda: {
+            "revenue": 0,
+            "profit": 0,
+            "tickets": 0,
+            "shows": 0,
+            "plan_revenue": 0,
+            "plan_tickets": 0,
+            "_fills": [],
+        }
+    )
     for r in records:
         if r["event_type"] not in ("commercial", "special") or not r["date"]:
             continue
         key = r["date"][:7]
-        g = groups[key]
-        g["revenue"] += r["fact_revenue"] or 0
-        g["profit"] += r["profit"] or 0
-        g["tickets"] += r["fact_tickets"] or 0
-        g["plan_revenue"] += r["plan_revenue"] or 0
-        g["plan_tickets"] += r["plan_tickets"] or 0
-        g["shows"] += 1
+        group = groups[key]
+        group["revenue"] += r["fact_revenue"] or 0
+        group["profit"] += r["profit"] or 0
+        group["tickets"] += r["fact_tickets"] or 0
+        group["plan_revenue"] += r["plan_revenue"] or 0
+        group["plan_tickets"] += r["plan_tickets"] or 0
         if r["fill_pct"] is not None:
-            g["_fills"].append(r["fill_pct"])
+            group["_fills"].append(r["fill_pct"])
+        group["shows"] += 1
 
-    result = []
-    for month, g in sorted(groups.items()):
-        fills = g.pop("_fills")
-        g["avg_fill"] = round(sum(fills) / len(fills), 1) if fills else None
-        g["avg_ticket_price"] = round(g["revenue"] / g["tickets"], 0) if g["tickets"] else None
-        g["revenue_plan_pct"] = round(g["revenue"] / g["plan_revenue"] * 100, 1) if g["plan_revenue"] else None
-        g["tickets_plan_pct"] = round(g["tickets"] / g["plan_tickets"] * 100, 1) if g["plan_tickets"] else None
-        result.append({"month": month, **g})
-    return result
+    out = []
+    for key, group in sorted(groups.items()):
+        fills = group.pop("_fills")
+        tickets = group["tickets"]
+        revenue = group["revenue"]
+        out.append(
+            {
+                "month": key,
+                **group,
+                "avg_fill": round(sum(fills) / len(fills), 1) if fills else None,
+                "avg_ticket_price": round(revenue / tickets, 0) if tickets else None,
+                "revenue_plan_pct": round(revenue / group["plan_revenue"] * 100, 1)
+                if group["plan_revenue"]
+                else None,
+                "tickets_plan_pct": round(tickets / group["plan_tickets"] * 100, 1)
+                if group["plan_tickets"]
+                else None,
+            }
+        )
+    return out
+
 
 def heatmap(records):
     groups = defaultdict(list)
