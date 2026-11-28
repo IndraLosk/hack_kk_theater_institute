@@ -41,7 +41,7 @@ sys.path.insert(0, str(SCRIPT_DIR))
 import parse_shchukin_afisha as afisha  # noqa: E402
 
 UA = afisha.UA
-IFRAME_RE = re.compile(r"https?://[a-z0-9.-]*intickets\.ru/seance/(\d+)/", re.I)
+IFRAME_RE = re.compile(r"intickets\.ru/seance/(\d+)/?", re.I)
 
 DISPLAY_NAMES = {
     1: "занято",
