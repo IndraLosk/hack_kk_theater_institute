@@ -1768,9 +1768,66 @@ function curtainOpen() {
   );
 }
 
+/* ---------- случайный портрет ---------- */
+
+const PORTRAIT_WEIGHT = 100;
+const SHCHUKIN_WEIGHT = 30;
+
+const PORTRAITS = [
+  { name: "Мария Аронова", src: "/static/assets/faces/aronova.jpg", pos: "50% 20%" },
+  { name: "Ролан Быков", src: "/static/assets/faces/bykov.jpg", pos: "50% 25%" },
+  { name: "Эммануил Виторган", src: "/static/assets/faces/vitorgan.jpg", pos: "50% 18%" },
+  { name: "Наталья Гундарева", src: "/static/assets/faces/gundareva.jpg", pos: "50% 20%" },
+  { name: "Алла Демидова", src: "/static/assets/faces/demidova.jpg", pos: "50% 12%" },
+  { name: "Александр Збруев", src: "/static/assets/faces/zbruev.jpg", pos: "50% 18%" },
+  { name: "Александр Калягин", src: "/static/assets/faces/kalyagin.jpg", pos: "50% 15%" },
+  { name: "Евгений Князев", src: "/static/assets/faces/knyazev.jpg", pos: "50% 30%" },
+  { name: "Василий Лановой", src: "/static/assets/faces/lanovoy.jpg", pos: "50% 15%" },
+  { name: "Василий Ливанов", src: "/static/assets/faces/livanov.jpg", pos: "50% 15%" },
+  { name: "Юрий Любимов", src: "/static/assets/faces/lyubimov.jpg", pos: "50% 30%" },
+  { name: "Андрей Миронов", src: "/static/assets/faces/mironov.jpg", pos: "50% 18%" },
+  { name: "Юрий Назаров", src: "/static/assets/faces/nazarov.jpg", pos: "50% 20%" },
+  { name: "Евгений Симонов", src: "/static/assets/faces/simonov.jpg", pos: "50% 15%" },
+  { name: "Евгения Симонова", src: "/static/assets/faces/simonova.jpg", pos: "50% 18%" },
+  { name: "Олег Стриженов", src: "/static/assets/faces/strizhenov.jpg", pos: "50% 20%" },
+  { name: "Михаил Ульянов", src: "/static/assets/faces/ulyanov.jpg", pos: "50% 15%" },
+  { name: "Альберт Филозов", src: "/static/assets/faces/filozov.jpg", pos: "50% 25%" },
+  { name: "Владимир Этуш", src: "/static/assets/faces/etush.jpg", pos: "50% 15%" },
+  { name: "Юрий Яковлев", src: "/static/assets/faces/yakovlev.jpg", pos: "50% 25%" },
+  {
+    name: "Борис Щукин",
+    src: "/static/assets/shchukin.jpg?v=2",
+    pos: "50% 18%",
+    weight: SHCHUKIN_WEIGHT,
+  },
+];
+
+function pickPortrait() {
+  const total = PORTRAITS.reduce((sum, item) => sum + (item.weight ?? PORTRAIT_WEIGHT), 0);
+  let ticket = Math.random() * total;
+  for (const item of PORTRAITS) {
+    ticket -= item.weight ?? PORTRAIT_WEIGHT;
+    if (ticket <= 0) return item;
+  }
+  return PORTRAITS[PORTRAITS.length - 1];
+}
+
+function applyPortrait() {
+  const img = document.getElementById("portrait-img");
+  const caption = document.getElementById("portrait-caption");
+  if (!img || !caption) return;
+
+  const portrait = pickPortrait();
+  img.src = portrait.src;
+  img.style.objectPosition = portrait.pos;
+  img.alt = portrait.name;
+  caption.textContent = portrait.name;
+}
+
 /* ---------- старт ---------- */
 
 async function boot() {
+  applyPortrait();
   syncPickedFile();
   showUpload();
   await loadFiles();
