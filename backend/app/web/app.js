@@ -1598,8 +1598,8 @@ async function loadDashboard(file) {
   }
 }
 
-function kpiCard(label, value, sub) {
-  return `<div class="kpi-card ticket">
+function kpiCard(label, value, sub, extraClass = "") {
+  return `<div class="kpi-card ticket${extraClass ? " " + extraClass : ""}">
     <div class="ticket-frame"></div>
     <div class="ticket-tear"></div>
     <div class="kpi-label">${escapeHtml(label)}</div>
@@ -1623,9 +1623,9 @@ function renderDashboard() {
     kpiCard("Показов", kpi.shows, "коммерческих + специальных"),
     kpiCard("Продано билетов", formatValue(kpi.tickets)),
     kpiCard("Выручка", formatValue(kpi.revenue), "₽"),
-    kpiCard("Прибыль", formatValue(kpi.profit), "сборы − расходы"),
+    kpiCard("Прибыль", formatValue(kpi.profit), "сборы - расходы", "kpi-profit"),
     kpiCard("Ср. заполняемость", kpi.avg_fill != null ? `${kpi.avg_fill}%` : "—"),
-    kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "—", "₽ / билет"),
+    kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "-", "₽ / билет"),
     ].join("");
 
   const plans = document.getElementById("dash-plans");
@@ -1640,44 +1640,158 @@ function renderDashboard() {
   renderWeekdayChart(weekday || []);
 }
 
+const MONTH_METRICS = [
+  { value: "revenue", label: "Выручка, ₽", allowCumulative: true, planField: "revenue_plan_pct" },
+  { value: "profit", label: "Прибыль, ₽", allowCumulative: true, planField: null },
+  { value: "tickets", label: "Продано билетов", allowCumulative: true, planField: "tickets_plan_pct" },
+  { value: "avg_fill", label: "Средняя заполняемость, %", allowCumulative: false, planField: null },
+  { value: "avg_ticket_price", label: "Средняя цена билета, ₽", allowCumulative: false, planField: null },
+];
+
+const MONTH_TYPES = [
+  { value: "line", label: "Линия" },
+  { value: "bar", label: "Столбцы" },
+  { value: "area", label: "Область" },
+];
+
+const monthState = { metric: "revenue", type: "line", cumulative: false, comparePlan: false };
+
+const monthMetricPicker = new Picker(document.getElementById("month-metric"), {
+  onChange: (v) => { monthState.metric = v; renderMonthChart(dashState.data?.month || []); },
+});
+const monthTypePicker = new Picker(document.getElementById("month-type"), {
+  onChange: (v) => { monthState.type = v; renderMonthChart(dashState.data?.month || []); },
+});
+
+monthMetricPicker.setOptions(MONTH_METRICS, monthState.metric);
+monthTypePicker.setOptions(MONTH_TYPES, monthState.type);
+
+document.getElementById("month-cumulative").addEventListener("change", (e) => {
+  monthState.cumulative = e.target.checked;
+  renderMonthChart(dashState.data?.month || []);
+});
+document.getElementById("month-plan").addEventListener("change", (e) => {
+  monthState.comparePlan = e.target.checked;
+  renderMonthChart(dashState.data?.month || []);
+});
+
+function updateMonthControls(metricCfg) {
+  const cumWrap = document.getElementById("month-cumulative").closest(".field");
+  const planWrap = document.getElementById("month-plan").closest(".field");
+  const cumCb = document.getElementById("month-cumulative");
+  const planCb = document.getElementById("month-plan");
+
+  const cumAllowed = Boolean(metricCfg?.allowCumulative);
+  cumWrap.classList.toggle("is-disabled", !cumAllowed);
+  if (!cumAllowed) { cumCb.checked = false; monthState.cumulative = false; }
+
+  const planAllowed = Boolean(metricCfg?.planField);
+  planWrap.classList.toggle("is-disabled", !planAllowed);
+  if (!planAllowed) { planCb.checked = false; monthState.comparePlan = false; }
+}
+
 function renderMonthChart(rows) {
   const box = dashEls.month;
   box.innerHTML = "";
+
+  const metricCfg = MONTH_METRICS.find((m) => m.value === monthState.metric) || MONTH_METRICS[0];
+  updateMonthControls(metricCfg);
+
   if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
 
+  // серия основной метрики
+  let series = [];
+  let acc = 0;
+  const mainPoints = rows.map((r) => {
+    const v = r[monthState.metric] ?? 0;
+    if (monthState.cumulative) acc += v;
+    return { month: r.month, value: monthState.cumulative ? acc : v };
+  });
+  series.push({ name: metricCfg.label, color: COLORS[0], points: mainPoints });
+
+  // вторая линия — план, если включено
+  if (monthState.comparePlan && metricCfg.planField) {
+    // накопление плана невозможно (план — это %, а не сумма),
+    // поэтому при cumulative показываем план только как горизонтальную линию 100%
+    if (!monthState.cumulative) {
+      series.push({
+        name: "План, %",
+        color: COLORS[1],
+        points: rows.map((r) => ({ month: r.month, value: r[metricCfg.planField] ?? 0 })),
+        dashed: true,
+      });
+    }
+  }
+
+  // ось Y
+  let maxY;
+  if (monthState.cumulative && monthState.comparePlan) maxY = 100;
+  else maxY = Math.max(...series.flatMap((s) => s.points.map((p) => p.value)), 1);
+
   const width = Math.max(box.clientWidth, 360);
-  const height = 260;
-  const pad = { top: 14, right: 20, bottom: 56, left: 80 };
+  const height = 320;
+  const pad = { top: 36, right: 30, bottom: 60, left: 90 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
-  const max = Math.max(...rows.flatMap((r) => [r.revenue, r.profit]), 1);
-  const x = (i) => pad.left + (pw / Math.max(rows.length - 1, 1)) * i;
-  const y = (v) => pad.top + ph - (v / max) * ph;
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
-  [["revenue", COLORS[0], "Выручка"], ["profit", COLORS[1], "Прибыль"]].forEach(([key, color]) => {
-    const d = rows.map((r, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(r[key])}`).join(" ");
-    svg.appendChild(createSvg("path", { d, fill: "none", stroke: color, "stroke-width": 2 }));
-    rows.forEach((r, i) => {
-      const c = createSvg("circle", { cx: x(i), cy: y(r[key]), r: 3, fill: color });
+  const xAt = (i) => pad.left + (pw / Math.max(rows.length, 1)) * (i + 0.5);
+  const yAt = (v) => pad.top + ph - (v / maxY) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
+
+  // сетка и деления
+  const step = niceStep(maxY, 5);
+  const top = Math.ceil(maxY / step) * step;
+  for (let v = 0; v <= top + step * 0.001; v += step) {
+    const y = yAt(v);
+    svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: y, y2: y, stroke: "#eceff4" }));
+    svg.appendChild(svgText(pad.left - 10, y + 4, formatValue(v), { "text-anchor": "end", fill: "#6b7480", "font-size": 11 }));
+  }
+
+  // ось X — месяцы
+  rows.forEach((r, i) => {
+    svg.appendChild(svgText(xAt(i), height - 30, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  });
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  const yLbl = svgText(20, pad.top + ph / 2, metricCfg.label, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 });
+  yLbl.setAttribute("transform", `rotate(-90 20 ${pad.top + ph / 2})`);
+  svg.appendChild(yLbl);
+
+  // отрисовка серий
+  series.forEach((s) => {
+    const pts = s.points.map((p, i) => ({ x: xAt(i), y: yAt(p.value), value: p.value, label: p.month }));
+
+    if (monthState.type === "bar" && !s.dashed) {
+      const bw = Math.max(6, (pw / rows.length) * 0.55);
+      pts.forEach((pt) => {
+        const h = Math.max(pad.top + ph - pt.y, 0);
+        const rect = createSvg("rect", { x: pt.x - bw / 2, y: pt.y, width: bw, height: h, fill: s.color, opacity: 0.85, rx: 2 });
+        const t = document.createElementNS(SVG_NS, "title");
+        t.textContent = `${pt.label}: ${formatValue(pt.value)}`;
+        rect.appendChild(t);
+        svg.appendChild(rect);
+      });
+      return;
+    }
+
+    if (monthState.type === "area" && !s.dashed && series.length === 1) {
+      const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+      svg.appendChild(createSvg("path", { d: `${d} L ${pts[pts.length - 1].x} ${pad.top + ph} L ${pts[0].x} ${pad.top + ph} Z`, fill: s.color, opacity: 0.15 }));
+    }
+
+    const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+    svg.appendChild(createSvg("path", {
+      d, fill: "none", stroke: s.color, "stroke-width": 2,
+      ...(s.dashed ? { "stroke-dasharray": "6 4" } : {}),
+    }));
+    pts.forEach((p) => {
+      const c = createSvg("circle", { cx: p.x, cy: p.y, r: 3, fill: s.color });
       const t = document.createElementNS(SVG_NS, "title");
-      t.textContent = `${r.month} ${key === "revenue" ? "выручка" : "прибыль"}: ${formatValue(r[key])}`;
+      t.textContent = `${p.label}: ${formatValue(p.value)}`;
       c.appendChild(t);
       svg.appendChild(c);
     });
   });
-  rows.forEach((r, i) => {
-    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
-  });
-
-  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
-  }));
-  const monthYLabel = svgText(16, pad.top + ph / 2, "Сумма, ₽", {
-    "text-anchor": "middle", fill: "#6b7480", "font-size": 11,
-  });
-  monthYLabel.setAttribute("transform", `rotate(-90 16 ${pad.top + ph / 2})`);
-  svg.appendChild(monthYLabel);
 
   box.appendChild(svg);
 }
@@ -1691,11 +1805,10 @@ function renderPlaysChart(rows) {
   const width = Math.max(box.clientWidth, 360);
   const rowH = 22;
   const height = top.length * rowH + 40;
-  const pad = { top: 10, right: 20, bottom: 40, left: 220 };
+  const pad = { top: 10, right: 70, bottom: 40, left: 220 };
   const pw = width - pad.left - pad.right;
   const max = Math.max(...top.map((r) => r.tickets), 1);
-
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   top.forEach((r, i) => {
     const y = pad.top + i * rowH;
     const w = (r.tickets / max) * pw;
@@ -1860,7 +1973,7 @@ function renderWeekdayChart(rows) {
   const max = Math.max(...rows.map((r) => r.avg_fill || 0), 1);
   const bw = Math.max(10, (pw / rows.length) * 0.6);
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   rows.forEach((r, i) => {
     const x = pad.left + (pw / rows.length) * (i + 0.5);
     const h = ((r.avg_fill || 0) / max) * ph;
@@ -2022,7 +2135,7 @@ function renderTimeline(box, shows, emptyText) {
   const x = (i) => pad.left + (pw / Math.max(shows.length - 1, 1)) * i;
   const y = (v) => pad.top + ph - (v / max) * ph;
 
-  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
   const d = shows.map((s, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(s.fill || 0)}`).join(" ");
   svg.appendChild(createSvg("path", { d, fill: "none", stroke: COLORS[0], "stroke-width": 2 }));
 

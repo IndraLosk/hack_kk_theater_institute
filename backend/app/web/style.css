@@ -809,4 +809,40 @@ input[type="file"] { display: none; }
   padding: 5px 8px;
   border-bottom: 1px solid #f0f2f6;
 }
-.scatter-legend tr:hover td { background: var(--accent-soft); } 
+.scatter-legend tr:hover td { background: var(--accent-soft); }
+
+.month-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 900px) {
+  .month-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.month-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.month-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.month-controls .field.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.dash-chart.tall { min-height: 300px; }
+
+/* ---------- Прибыль: акцентная карточка-билет ---------- */
+.kpi-card.ticket.kpi-profit {
+  background: #fce9d2;
+  border-color: #b39a6a;
+  box-shadow: 0 6px 18px rgba(120, 90, 40, 0.14);
+}
+.kpi-card.ticket.kpi-profit .kpi-label { color: #6e5b34; }
+.kpi-card.ticket.kpi-profit .kpi-value { color: #1f1a10; }
+.kpi-card.ticket.kpi-profit .kpi-sub   { color: #6e5b34; }
