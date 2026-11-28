@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Театральный институт им. Б. Щукина — графики</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("theme");
+        const dark = saved
+          ? saved === "dark"
+          : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.dataset.theme = "dark";
+      } catch (error) {
+        /* localStorage недоступен — остаётся светлая тема */
+      }
+    })();
+  </script>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <section id="view-upload" class="upload-view hidden">
+    <div class="decor" aria-hidden="true">
+      <figure class="decor__portrait">
+        <img id="portrait-img" src="/static/assets/shchukin.jpg?v=2" alt="">
+        <figcaption id="portrait-caption">Борис Щукин</figcaption>
+      </figure>
+    </div>
+
+    <div class="upload-card">
+      <button class="theme-toggle theme-toggle--float" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
+      <div class="brand" aria-hidden="true">
+        <span class="brand__side">Театральный<br>институт</span>
+        <span class="brand__mark">Щ</span>
+        <span class="brand__side">имени<br>Бориса Щукина</span>
+      </div>
+      <h1 class="visually-hidden">Театральный институт имени Бориса Щукина</h1>
+      <p class="hint">Загрузите файл с данными в формате .xlsx — до 20 МБ — или откройте уже загруженный.</p>
+
+      <form id="upload-form">
+        <input id="file-input" type="file" name="file" accept=".xlsx">
+
+        <div class="upload-actions">
+          <button id="pick-button" class="button secondary" type="button">Выбрать файл</button>
+          <button id="upload-button" class="button primary" type="button" disabled>Загрузить документ</button>
+        </div>
+
+        <div id="file-name" class="file-name">Файл не выбран</div>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <div class="saved">
+        <h2>Загруженные файлы</h2>
+        <ul id="file-list" class="file-list"></ul>
+        <p id="file-list-empty" class="hint muted">Пока ничего не загружено.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-charts" class="charts-view hidden">
+    <header class="topbar">
+      <div class="topbar-file">
+        <span class="topbar-mark" aria-hidden="true">Щ</span>
+        <span id="file-label" class="file-title"></span>
+        <span id="file-meta" class="file-meta muted"></span>
+      </div>
+      <div class="topbar-actions">
+        <div class="tabs" role="tablist">
+          <button class="tab is-active" data-tab="chart" type="button">Графики</button>
+          <button class="tab" data-tab="dash" type="button">Дашборд</button>
+        </div>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
+        <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
+        <button id="new-file-button" class="button secondary small" type="button">Другой файл</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <h2>Периоды</h2>
+        <div id="periods" class="periods"></div>
+        <p id="range-hint" class="hint muted"></p>
+        <button id="add-chart-button" class="button secondary small" type="button">+ график</button>
+
+        <div id="compare-block" class="compare hidden">
+          <button id="compare-button" class="button primary small" type="button">Сравнить</button>
+          <div id="compare-mode-picker"></div>
+        </div>
+      </aside>
+
+      <main class="chart-area">
+        <div id="charts" class="charts"></div>
+      </main>
+    </div>
+  </section>
+
+  <div id="add-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-card">
+      <header class="modal-head">
+        <h2 id="add-modal-title">Добавить данные</h2>
+        <button id="add-close" class="icon-button" type="button" aria-label="Закрыть">&times;</button>
+      </header>
+
+      <div class="modal-body">
+        <div class="field">
+          <span>Файл</span>
+          <div id="add-file-picker"></div>
+        </div>
+
+        <div class="modal-upload">
+          <input id="add-file-input" type="file" accept=".xlsx">
+          <button id="add-file-button" class="button secondary small" type="button">Загрузить ещё файл</button>
+          <span id="add-file-hint" class="muted small"></span>
+        </div>
+
+        <div class="field">
+          <span>Лист</span>
+          <div id="add-sheet-picker"></div>
+        </div>
+
+        <label class="field hidden" id="add-sheet-name-field">
+          <span>Название нового листа</span>
+          <input id="add-sheet-name" type="text" placeholder="Например, Январь 2027" autocomplete="off">
+        </label>
+
+        <div class="field">
+          <span id="add-columns-title">Значения по столбцам</span>
+          <div id="add-columns" class="add-columns"></div>
+        </div>
+
+        <p id="add-status" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <footer class="modal-foot">
+        <button id="add-cancel" class="button secondary" type="button">Отмена</button>
+        <button id="add-save" class="button primary" type="button">Сохранить</button>
+      </footer>
+    </div>
+  </div>
+  
+  <section id="view-dash" class="dash-view hidden">
+  <header class="topbar">
+    <div class="topbar-file">
+      <span class="topbar-mark" aria-hidden="true">Щ</span>
+      <span id="dash-file-label" class="file-title"></span>
+      <span id="dash-file-meta" class="file-meta muted"></span>
+    </div>
+    <div class="topbar-actions">
+      <div class="tabs" role="tablist">
+        <button class="tab" data-tab="chart" type="button">Графики</button>
+        <button class="tab is-active" data-tab="dash" type="button">Дашборд</button>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
+      <button id="dash-add-data" class="button primary small" type="button">Добавить данные</button>
+      <button id="dash-new-file" class="button secondary small" type="button">Другой файл</button>
+    </div>
+  </header>
+
+  <div class="dash-body">
+    <div id="dash-kpi" class="kpi-grid"></div>
+    <div id="dash-plans" class="plan-row"></div>
+
+
+    <section class="dash-card">
+      <h3>Динамика по месяцам: выручка и прибыль</h3>
+      <p class="hint muted small">Суммы за каждый месяц. Синяя линия — выручка, оранжевая — прибыль (сборы минус расходы).</p>
+      <div id="dash-month" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Репертуар: зрители по постановкам (топ-12)</h3>
+      <p class="hint muted small">Сколько билетов продано на каждую постановку за период. Чем длиннее полоса — тем популярнее спектакль.</p>
+      <div id="dash-plays" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card hidden">
+      <h3>Карта постановок: выручка и заполняемость</h3>
+      <p class="hint muted small">
+    </p>
+    <div id="dash-scatter" class="dash-chart tall"></div>
+  </section>
+
+    <section class="dash-card">
+      <h3>Расписание: заполняемость по дням недели</h3>
+      <p class="hint muted small">Средний процент заполнения зала по дням. Помогает выбрать, в какой день ставить спектакли.</p>
+      <div id="dash-weekday" class="dash-chart"></div>
+    </section>
+
+    <div class="lifecycle-grid">
+      <section class="dash-card">
+        <h3>Жизненный цикл: репертуарные постановки</h3>
+        <p class="hint muted small">Спектакли, которые идут 3 раза и больше. Видно, как меняется заполняемость от показа к показу.</p>
+        <div class="play-controls">
+          <div id="rep-picker"></div>
+          <button id="rep-load" class="button primary small" type="button">Показать</button>
+        </div>
+        <div id="rep-timeline" class="dash-chart"></div>
+      </section>
+
+      <section class="dash-card">
+        <h3>Единичные мероприятия</h3>
+        <p class="hint muted small">Тематические показы, конкурсы, специальные события — один показ за период.</p>
+        <div id="single-list" class="single-list"></div>
+      </section>
+    </div>
+
+    <section class="dash-card" id="hall-fill-card">
+      <h3>Заполняемость залов за 10 дней</h3>
+      <p class="hint muted small">Снимки Intickets: сколько мест выкуплено на сеансы в ближайшие 10 дней.</p>
+      <div class="fill-summary">
+        <div id="fill-total" class="fill-total">—</div>
+        <div class="fill-summary__info">
+          <div id="fill-meta" class="fill-meta"></div>
+          <button id="fill-toggle" class="button secondary small" type="button" hidden>Развернуть</button>
+        </div>
+      </div>
+      <div id="fill-details" class="upcoming-list hidden"></div>
+    </section>
+  </div>
+	
+</section>
+
+  <div id="curtain" class="curtain" aria-hidden="true">
+    <div class="curtain-half curtain-half--left"></div>
+    <div class="curtain-half curtain-half--right"></div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

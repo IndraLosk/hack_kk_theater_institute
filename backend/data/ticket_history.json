@@ -1,0 +1,100 @@
+{
+  "snapshots": [
+    {
+      "taken_at": "2026-11-28T19:14:43",
+      "sessions": [
+        {
+          "seance_id": "77374295",
+          "title": "",
+          "date_iso": "",
+          "time": "",
+          "venue": "",
+          "buy_url": "",
+          "sold": 267,
+          "free": 20,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 16
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 1
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77374295/"
+        }
+      ]
+    },
+    {
+      "taken_at": "2026-11-28T19:15:29",
+      "sessions": [
+        {
+          "seance_id": "77374295",
+          "event_id": "8201",
+          "title": "Три мушкетёра",
+          "date_iso": "2026-12-01",
+          "time": "19:00",
+          "venue": "Большая сцена",
+          "price_min": 1000,
+          "status": "",
+          "buy_url": "https://theatre.htvs.ru/kassa/?event=8201&from=%2Fafisha%2F",
+          "sold": 267,
+          "free": 20,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 16
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 1
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77374295/"
+        }
+      ]
+    },
+    {
+      "taken_at": "2026-11-28T19:20:07",
+      "sessions": [
+        {
+          "seance_id": "77374295",
+          "title": "",
+          "date_iso": "",
+          "time": "",
+          "venue": "",
+          "buy_url": "",
+          "sold": 267,
+          "free": 20,
+          "total": 287,
+          "free_by_color": [
+            {
+              "color": "2",
+              "free": 16
+            },
+            {
+              "color": "3",
+              "free": 3
+            },
+            {
+              "color": "4",
+              "free": 1
+            }
+          ],
+          "source_url": "https://iframeab-pre11522.intickets.ru/seance/77374295/"
+        }
+      ]
+    }
+  ]
+}

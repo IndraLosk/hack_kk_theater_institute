@@ -99,3 +99,18 @@ def dedupe(columns: list[dict]) -> None:
         seen[name] = count
         if count > 1:
             column["name"] = f"{name} {count}"
+
+
+def _capitalize(part: str) -> str:
+    if part and part[0].isalpha():
+        return part[0].upper() + part[1:]
+    return part
+
+
+def display_name(name: str, column_type: str) -> str:
+    if column_type == "date":
+        return "Дата"
+
+    parts = [part.strip() for part in name.split(",")]
+    pretty = ", ".join(_capitalize(part) for part in parts if part)
+    return pretty or name
