@@ -593,11 +593,96 @@ input[type="file"] { display: none; }
 .dash-view { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .dash-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
 
-.kpi-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.kpi-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.kpi-card .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.kpi-card .kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
-.kpi-card .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+/* ---------- Сетка KPI ---------- */
+.kpi-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin-bottom: 8px;
+}
+
+/* ---------- Театральный билет ---------- */
+.kpi-card.ticket {
+  position: relative;
+  min-width: 0;
+  background: #fdfbf7;
+  border: 1.5px solid #c9b99a;
+  border-radius: 12px;
+  padding: 18px 32px 16px 20px;
+  box-shadow: 0 4px 12px rgba(120, 90, 40, 0.06);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.kpi-card.ticket:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(120, 90, 40, 0.12);
+}
+
+/* Текст внутри карточек */
+.kpi-card.ticket .kpi-label,
+.kpi-card.ticket .kpi-value,
+.kpi-card.ticket .kpi-sub {
+  position: relative;
+  z-index: 2;
+}
+
+.kpi-card.ticket .kpi-label {
+  font-size: 12px;
+  color: #8a7a5a;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.kpi-card.ticket .kpi-value {
+  font-size: clamp(24px, 2.8vw, 32px);
+  font-weight: 800;
+  margin-top: 8px;
+  color: #2a2418;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+
+.kpi-card.ticket .kpi-sub {
+  font-size: 12px;
+  color: #8a7a5a;
+  margin-top: 6px;
+  line-height: 1.3;
+}
+
+/* --- УГЛОВЫЕ СКОБКИ (4 ШТУКИ) --- */
+.ticket-frame { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+
+.kpi-card.ticket::before,
+.kpi-card.ticket::after,
+.ticket-frame::before,
+.ticket-frame::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #b39a6a;
+  z-index: 3;
+}
+
+.kpi-card.ticket::before  { top: 6px;    left: 6px;   border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.kpi-card.ticket::after   { bottom: 6px; right: 6px;  border-left: 0;  border-top: 0;    border-bottom-right-radius: 6px; }
+.ticket-frame::before     { top: 6px;    right: 6px;  border-left: 0;  border-bottom: 0; border-top-right-radius: 6px; }
+.ticket-frame::after      { bottom: 6px; left: 6px;   border-right: 0; border-top: 0;    border-bottom-left-radius: 6px; }
+
+/* Полосочка отрыва */
+.ticket-tear {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  right: 50px;
+  width: 0;
+  border-left: 2px dashed #c9b99a;
+  pointer-events: none;
+  z-index: 2;
+}
 
 .dash-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
 .dash-card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
