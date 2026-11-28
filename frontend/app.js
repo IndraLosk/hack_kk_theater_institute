@@ -1,12 +1,12 @@
 const COLORS = [
-  "#2f5bd3",
-  "#e0711c",
-  "#1f9d61",
-  "#b03ca8",
-  "#c02b2b",
+  "#b11419",
+  "#ec915c",
+  "#8f5aa8",
+  "#1f7a4d",
   "#0f8fa8",
-  "#7a5af8",
-  "#8a6d1f",
+  "#c9a227",
+  "#6d1f24",
+  "#4a5a8f",
 ];
 
 const CHART_TYPES = [
@@ -376,14 +376,38 @@ els.fileList.addEventListener("click", async (event) => {
 });
 
 async function openFile(name) {
-  const dataset = await fetchDataset(name);
+  const closed = curtainClose();
+
+  let dataset;
+  try {
+    dataset = await fetchDataset(name);
+  } catch (error) {
+    await closed;
+    curtainOpen();
+    throw error;
+  }
+
+  await closed;
   openCharts(dataset);
+  curtainOpen();
 }
 
 function showUpload(message, kind) {
-  els.chartsView.classList.add("hidden");
-  els.uploadView.classList.remove("hidden");
-  if (message) setStatus(message, kind);
+  const reveal = () => {
+    els.chartsView.classList.add("hidden");
+    els.uploadView.classList.remove("hidden");
+    if (message) setStatus(message, kind);
+  };
+
+  if (els.chartsView.classList.contains("hidden")) {
+    reveal();
+    return;
+  }
+
+  curtainClose().then(() => {
+    reveal();
+    curtainOpen();
+  });
 }
 
 /* ---------- объединение листов ---------- */
@@ -607,7 +631,7 @@ function marker(x, y, color, label, value) {
     cy: y,
     r: 4,
     fill: color,
-    stroke: "#fff",
+    stroke: "var(--marker)",
     "stroke-width": 1.5,
   });
   const title = document.createElementNS(SVG_NS, "title");
@@ -620,7 +644,7 @@ function renderLegend(container, series) {
   container.innerHTML = series
     .map((item) => {
       const swatch = item.dashed
-        ? `background:#fff;border:2px dashed ${item.color}`
+        ? `background:var(--card);border:2px dashed ${item.color}`
         : `background:${item.color}`;
       return `<span class="legend-item"><span class="legend-swatch" style="${swatch}"></span>${escapeHtml(item.name)}</span>`;
     })
@@ -665,14 +689,14 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
         x2: padding.left + plotWidth,
         y1: y,
         y2: y,
-        stroke: "#eceff4",
+        stroke: "var(--grid)",
         "stroke-width": 1,
       }),
     );
     svg.appendChild(
       svgText(padding.left - 10, y + 4, formatValue(value), {
         "text-anchor": "end",
-        fill: "#6b7480",
+        fill: "var(--muted)",
         "font-size": 11,
       }),
     );
@@ -685,7 +709,7 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
       x2: padding.left + plotWidth,
       y1: baseline,
       y2: baseline,
-      stroke: "#d7dce5",
+      stroke: "var(--axis)",
       "stroke-width": 1,
     }),
   );
@@ -698,7 +722,7 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
         isDay ? keys[index] : shortLabel(keys[index], xIsDate, withYear),
         {
           "text-anchor": "middle",
-          fill: "#6b7480",
+          fill: "var(--muted)",
           "font-size": 11,
         },
       ),
@@ -777,7 +801,7 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
       const circle = marker(point.x, point.y, item.color, label(point.key), point.value);
       circle.setAttribute("r", radius);
       if (item.dashed) {
-        circle.setAttribute("fill", "#fff");
+        circle.setAttribute("fill", "var(--marker)");
         circle.setAttribute("stroke", item.color);
         circle.setAttribute("stroke-width", 2);
       }
@@ -1315,20 +1339,83 @@ function smallButton(text, onClick, extraClass) {
   return node;
 }
 
+function insertAddRow(row) {
+  const actions = els.addColumns.querySelector(".add-actions");
+  els.addColumns.insertBefore(row, actions || null);
+}
+
 function columnRow(name) {
   const row = document.createElement("div");
   row.className = "add-row";
+  row.dataset.column = name;
+
+  const title = document.createElement("div");
+  title.className = "add-col-title";
 
   const label = document.createElement("span");
   label.className = "add-col-name";
   label.textContent = name;
 
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "add-col-remove";
+  remove.title = "Удалить столбец из файла";
+  remove.textContent = "×";
+  remove.addEventListener("click", () => toggleColumnRemove(row));
+
+  title.append(label, remove);
+
   const input = document.createElement("input");
   input.type = "text";
   input.placeholder = "—";
-  input.dataset.column = name;
 
-  row.append(label, input);
+  row.append(title, input);
+  return row;
+}
+
+function toggleColumnRemove(row) {
+  const removed = row.classList.toggle("is-removed");
+  const button = row.querySelector(".add-col-remove");
+  const input = row.querySelector("input");
+
+  if (removed) {
+    row.dataset.saved = input.value;
+    input.value = "";
+    input.disabled = true;
+    button.textContent = "↺";
+    button.title = "Оставить столбец";
+  } else {
+    input.value = row.dataset.saved || "";
+    input.disabled = false;
+    button.textContent = "×";
+    button.title = "Удалить столбец из файла";
+  }
+}
+
+function newColumnRow() {
+  const row = document.createElement("div");
+  row.className = "add-row add-row--new";
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.className = "add-new-name";
+  nameInput.placeholder = "Название нового столбца";
+
+  const valueInput = document.createElement("input");
+  valueInput.type = "text";
+  valueInput.className = "add-new-value";
+  valueInput.placeholder = "Значение";
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "add-col-remove";
+  remove.title = "Убрать";
+  remove.textContent = "×";
+  remove.addEventListener("click", () => row.remove());
+
+  row.append(nameInput, valueInput, remove);
+  insertAddRow(row);
+  nameInput.focus();
   return row;
 }
 
@@ -1353,9 +1440,8 @@ function addColumnPair(name = "", value = "") {
   valueInput.value = value;
 
   row.append(nameInput, valueInput);
-
-  const addButton = els.addColumns.querySelector("button");
-  els.addColumns.insertBefore(row, addButton || null);
+  insertAddRow(row);
+  return row;
 }
 
 function renderAddColumns() {
@@ -1366,12 +1452,16 @@ function renderAddColumns() {
   els.addColumnsTitle.textContent = manual ? "Столбцы нового листа" : "Значения по столбцам";
   els.addColumns.innerHTML = "";
 
+  const actions = document.createElement("div");
+  actions.className = "add-actions";
+  els.addColumns.appendChild(actions);
+
   if (manual) {
     addColumnPair();
     addColumnPair();
 
-    els.addColumns.appendChild(smallButton("+ столбец", () => addColumnPair()));
-    els.addColumns.appendChild(
+    actions.appendChild(smallButton("+ столбец", () => addColumnPair()));
+    actions.appendChild(
       smallButton(
         "Обычные столбцы",
         () => {
@@ -1393,21 +1483,25 @@ function renderAddColumns() {
   ).filter((column) => !column.hidden);
 
   for (const column of columns) {
-    els.addColumns.appendChild(columnRow(column.name));
+    insertAddRow(columnRow(column.name));
   }
 
   if (isNew) {
-    els.addColumns.appendChild(
+    actions.appendChild(
       smallButton("Новая структура таблицы", () => {
         addState.customStructure = true;
         renderAddColumns();
       }),
     );
+  } else {
+    actions.appendChild(smallButton("+ столбец", () => newColumnRow()));
   }
 }
 
 function collectAddColumns() {
   const columns = [];
+  const addColumns = [];
+  const removeColumns = [];
 
   if (isManualStructure()) {
     for (const row of els.addColumns.querySelectorAll(".add-row")) {
@@ -1415,15 +1509,31 @@ function collectAddColumns() {
       const value = row.querySelector(".add-new-value").value;
       if (name) columns.push({ name, value });
     }
-    return columns;
+    return { columns, addColumns, removeColumns };
   }
 
-  for (const input of els.addColumns.querySelectorAll("input[data-column]")) {
-    if (!input.value.trim()) continue;
-    columns.push({ name: input.dataset.column, value: input.value });
+  for (const row of els.addColumns.querySelectorAll(".add-row")) {
+    if (row.classList.contains("add-row--new")) {
+      const name = row.querySelector(".add-new-name").value.trim();
+      const value = row.querySelector(".add-new-value").value;
+      if (name) addColumns.push({ name, value });
+      continue;
+    }
+
+    const name = row.dataset.column;
+    if (!name) continue;
+
+    if (row.classList.contains("is-removed")) {
+      removeColumns.push(name);
+      continue;
+    }
+
+    const input = row.querySelector("input");
+    if (!input || !input.value.trim()) continue;
+    columns.push({ name, value: input.value });
   }
 
-  return columns;
+  return { columns, addColumns, removeColumns };
 }
 
 async function saveAddRow() {
@@ -1442,8 +1552,8 @@ async function saveAddRow() {
     return;
   }
 
-  const columns = collectAddColumns();
-  if (!columns.length) {
+  const { columns, addColumns, removeColumns } = collectAddColumns();
+  if (!columns.length && !addColumns.length && !removeColumns.length) {
     setAddStatus("Заполните хотя бы одно поле", "error");
     return;
   }
@@ -1455,7 +1565,14 @@ async function saveAddRow() {
     const response = await fetch("/api/rows", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file: addState.file, sheet, new: isNew, columns }),
+      body: JSON.stringify({
+        file: addState.file,
+        sheet,
+        new: isNew,
+        columns,
+        add_columns: addColumns,
+        remove_columns: removeColumns,
+      }),
     });
 
     if (!response.ok) {
@@ -1557,6 +1674,99 @@ const observer = new ResizeObserver(() => {
   });
 });
 observer.observe(els.charts);
+
+/* ---------- тема ---------- */
+
+const THEME_KEY = "theme";
+const SUN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>`;
+const MOON_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.6 6.6 0 0 0 10.7 10.7Z"></path></svg>`;
+
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+function storedTheme() {
+  try {
+    const value = localStorage.getItem(THEME_KEY);
+    return value === "dark" || value === "light" ? value : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function currentTheme() {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function syncThemeButtons() {
+  const dark = currentTheme() === "dark";
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    button.innerHTML = dark ? SUN_ICON : MOON_ICON;
+    button.setAttribute("aria-pressed", String(dark));
+    button.title = dark ? "Включить светлую тему" : "Включить тёмную тему";
+  });
+}
+
+function applyTheme(theme, persist) {
+  if (theme === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (error) {
+      /* приватный режим — выбор просто не запомнится */
+    }
+  }
+
+  syncThemeButtons();
+}
+
+document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+  button.addEventListener("click", () => {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+  });
+});
+
+systemDark.addEventListener("change", (event) => {
+  if (!storedTheme()) applyTheme(event.matches ? "dark" : "light", false);
+});
+
+syncThemeButtons();
+
+/* ---------- занавес между экранами ---------- */
+
+const CURTAIN_CLOSE_MS = 920;
+const CURTAIN_OPEN_MS = 1380;
+
+const curtainEl = document.getElementById("curtain");
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function curtainClose() {
+  if (!curtainEl || reducedMotion()) return Promise.resolve();
+
+  curtainEl.classList.remove("is-parting");
+  curtainEl.classList.add("is-active");
+  void curtainEl.offsetWidth;
+  curtainEl.classList.add("is-shut");
+
+  return new Promise((resolve) => window.setTimeout(resolve, CURTAIN_CLOSE_MS));
+}
+
+function curtainOpen() {
+  if (!curtainEl || reducedMotion()) return;
+
+  curtainEl.classList.remove("is-shut");
+  curtainEl.classList.add("is-parting");
+  window.setTimeout(
+    () => curtainEl.classList.remove("is-parting", "is-active"),
+    CURTAIN_OPEN_MS,
+  );
+}
 
 /* ---------- старт ---------- */
 

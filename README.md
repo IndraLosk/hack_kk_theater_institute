@@ -58,29 +58,33 @@ make run            # http://127.0.0.1:8021
 
 ```
 Makefile                 # единственная точка входа: install / run / dev / check / clean
-backend/
+backend/                 # бэкенд: HTTP и работа с данными
   requirements.txt
-  app/                   # бэкенд: HTTP, схемы, конфиг, статика
-    main.py              # создание FastAPI, CORS, статика, страница /
+  app/                   # HTTP, схемы, конфиг, отдача фронта
+    main.py              # создание FastAPI, CORS, /static из ../frontend, страница /
     api/router.py        # подключение роутов
     api/routes/          # dataset.py, documents.py, rows.py, health.py
     schemas/rows.py      # pydantic-модели запросов
     core/config.py       # настройки (env)
     services/            # оркестрация: uploads, datasets, rows, storage, cache, errors
-    web/                 # index.html, style.css, app.js
   data/                  # работа с данными, без FastAPI
     values.py            # "30.09.2025", "5", "0,845" → дата / число / текст
     xlsx/                # чтение: cells, headers, dates, parser
     writer/              # запись: xml, styles, archive, writer
   uploads/               # загруженные .xlsx (в git не попадают)
+frontend/                # вёрстка без сборки, отдаётся как /static
+  index.html
+  style.css
+  app.js
+  assets/                # картинки: hall, scroll, shchukin, banner
 ```
 
 ## Где что менять
 
 | Хочу | Куда идти |
 | --- | --- |
-| вёрстку, тексты, стили страницы | `backend/app/web/index.html`, `style.css` |
-| логику графиков и интерфейса | `backend/app/web/app.js` |
+| вёрстку, тексты, стили страницы | `frontend/index.html`, `frontend/style.css` |
+| логику графиков и интерфейса | `frontend/app.js` |
 | новый эндпоинт | `backend/app/api/routes/*.py` + `api/router.py` |
 | формат запроса/ответа | `backend/app/schemas/` |
 | правила загрузки, кэш, добавление строк | `backend/app/services/` |
@@ -155,7 +159,9 @@ backend/
 - **Файл не появился в списке** — он должен лежать в `backend/uploads/` и иметь
   расширение `.xlsx`; список обновляется при открытии экрана выбора файла.
 - **Странные имена колонок** — имена берутся из двух строк шапки с учётом
-  объединённых ячеек; колонки без заголовка скрываются.
+  объединённых ячеек, наружу отдаются в читаемом виде: «Расходы, Гонорар»,
+  «День недели», столбец с датами называется «Дата» (исходное имя — в поле
+  `source`). Колонки без заголовка (`Столбец N`) скрываются интерфейсом.
 
 ## Git
 

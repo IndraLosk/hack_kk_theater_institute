@@ -12,6 +12,7 @@ from data.xlsx.cells import (
 from data.xlsx.dates import dates_for_month, is_day_series, is_weekday_column
 from data.xlsx.headers import (
     dedupe,
+    display_name,
     header_names,
     month_year,
     row_with_merges,
@@ -51,7 +52,7 @@ def _parse_sheet(sheet) -> dict:
         numbered.append((row_number, row))
 
     if not numbered:
-        return {"name": sheet.title, "columns": [], "rows": []}
+        return {"name": sheet.title, "columns": [], "rows": [], "header_row": 1}
 
     top_number, top = numbered[0]
     sub_number, sub = numbered[1] if len(numbered) > 1 else (None, None)
@@ -109,9 +110,11 @@ def _parse_sheet(sheet) -> dict:
                     normalized[row_index][index] = value
 
         name = names[index]
+        shown = display_name(name, column_type_name)
         columns.append(
             {
-                "name": name,
+                "name": shown,
+                "source": name,
                 "type": column_type_name,
                 "index": index,
                 "hidden": name.startswith("Столбец "),
@@ -124,4 +127,9 @@ def _parse_sheet(sheet) -> dict:
         normalized = [[row[index] for index in keep] for row in normalized]
 
     dedupe(columns)
-    return {"name": sheet.title, "columns": columns, "rows": normalized}
+    return {
+        "name": sheet.title,
+        "columns": columns,
+        "rows": normalized,
+        "header_row": top_number,
+    }

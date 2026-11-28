@@ -11,3 +11,5 @@ class RowPayload(BaseModel):
     sheet: str
     new: bool = False
     columns: list[RowValue] = Field(default_factory=list)
+    add_columns: list[RowValue] = Field(default_factory=list)
+    remove_columns: list[str] = Field(default_factory=list)

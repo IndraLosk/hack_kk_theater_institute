@@ -4,13 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Театральный институт им. Б. Щукина — графики</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("theme");
+        const dark = saved
+          ? saved === "dark"
+          : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.dataset.theme = "dark";
+      } catch (error) {
+        /* localStorage недоступен — остаётся светлая тема */
+      }
+    })();
+  </script>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
   <section id="view-upload" class="upload-view hidden">
+    <div class="decor" aria-hidden="true">
+      <div class="scroll decor__scroll">
+        <p class="scroll__text">Театр всегда начинается с вешалки, а аналитика — с таблицы. Загрузите или выберите, пожалуйста, таблицу.</p>
+      </div>
+
+      <figure class="decor__portrait">
+        <img src="/static/assets/shchukin.jpg" alt="">
+        <figcaption>Борис Щукин</figcaption>
+      </figure>
+    </div>
+
     <div class="upload-card">
-      <h1>Театральный институт имени Бориса Щукина</h1>
+      <button class="theme-toggle theme-toggle--float" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
+      <div class="brand" aria-hidden="true">
+        <span class="brand__side">Театральный<br>институт</span>
+        <span class="brand__mark">Щ</span>
+        <span class="brand__side">имени<br>Бориса Щукина</span>
+      </div>
+      <h1 class="visually-hidden">Театральный институт имени Бориса Щукина</h1>
       <p class="hint">Загрузите файл с данными в формате .xlsx — до 20 МБ — или откройте уже загруженный.</p>
 
       <form id="upload-form">
@@ -35,12 +65,16 @@
   </section>
 
   <section id="view-charts" class="charts-view hidden">
+    <div class="charts-decor" aria-hidden="true"></div>
+
     <header class="topbar">
-      <div>
+      <div class="topbar-file">
+        <span class="topbar-mark" aria-hidden="true">Щ</span>
         <span id="file-label" class="file-title"></span>
         <span id="file-meta" class="file-meta muted"></span>
       </div>
       <div class="topbar-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
         <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
         <button id="new-file-button" class="button secondary small" type="button">Другой файл</button>
       </div>
@@ -107,6 +141,11 @@
         <button id="add-save" class="button primary" type="button">Сохранить</button>
       </footer>
     </div>
+  </div>
+
+  <div id="curtain" class="curtain" aria-hidden="true">
+    <div class="curtain-half curtain-half--left"></div>
+    <div class="curtain-half curtain-half--right"></div>
   </div>
 
   <script src="/static/app.js"></script>
