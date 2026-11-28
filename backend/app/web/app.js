@@ -1566,4 +1566,232 @@ async function boot() {
   await loadFiles();
 }
 
+/* ---------- дашборд ---------- */
+
+const dashEls = {
+  view: document.getElementById("view-dash"),
+  label: document.getElementById("dash-file-label"),
+  back: document.getElementById("dash-back"),
+  kpi: document.getElementById("dash-kpi"),
+  month: document.getElementById("dash-month"),
+  plays: document.getElementById("dash-plays"),
+  scatter: document.getElementById("dash-scatter"),
+  weekday: document.getElementById("dash-weekday"),
+  heatmap: document.getElementById("dash-heatmap"),
+};
+
+const dashState = { data: null, file: null, loading: false };
+
+async function loadDashboard(file) {
+  if (!file || dashState.loading) return;
+  dashState.loading = true;
+  dashState.file = file;
+  dashEls.label.textContent = file;
+
+  try {
+    const response = await fetch(`/api/dashboard?file=${encodeURIComponent(file)}`);
+    if (!response.ok) throw new Error("Не удалось загрузить дашборд");
+    dashState.data = await response.json();
+    renderDashboard();
+  } catch (error) {
+    dashEls.kpi.innerHTML = `<p class="empty">${escapeHtml(error.message)}</p>`;
+  } finally {
+    dashState.loading = false;
+  }
+}
+
+function kpiCard(label, value, sub) {
+  return `<div class="kpi-card">
+    <div class="kpi-label">${escapeHtml(label)}</div>
+    <div class="kpi-value">${escapeHtml(String(value ?? "—"))}</div>
+    ${sub ? `<div class="kpi-sub">${escapeHtml(sub)}</div>` : ""}
+  </div>`;
+}
+
+function renderDashboard() {
+  const { kpi, plays, weekday, month, heatmap } = dashState.data || {};
+  if (!kpi) return;
+
+  dashEls.kpi.innerHTML = [
+    kpiCard("Показов", kpi.shows, "коммерческих + специальных"),
+    kpiCard("Продано билетов", formatValue(kpi.tickets)),
+    kpiCard("Выручка", formatValue(kpi.revenue), "₽"),
+    kpiCard("Прибыль", formatValue(kpi.profit), "сборы − расходы"),
+    kpiCard("Ср. заполняемость", kpi.avg_fill != null ? `${kpi.avg_fill}%` : "—"),
+    kpiCard("План по сборам", kpi.revenue_plan_pct != null ? `${kpi.revenue_plan_pct}%` : "—", "факт / план"),
+    kpiCard("План по билетам", kpi.tickets_plan_pct != null ? `${kpi.tickets_plan_pct}%` : "—", "факт / план"),
+    kpiCard("Ср. цена билета", kpi.avg_ticket_price != null ? formatValue(kpi.avg_ticket_price) : "—", "₽ / билет"),
+  ].join("");
+
+  renderMonthChart(month || []);
+  renderPlaysChart(plays || []);
+  renderScatterChart(plays || []);
+  renderWeekdayChart(weekday || []);
+  renderHeatmap(heatmap || []);
+}
+
+function renderMonthChart(rows) {
+  const box = dashEls.month;
+  box.innerHTML = "";
+  if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
+
+  const width = Math.max(box.clientWidth, 360);
+  const height = 240;
+  const pad = { top: 14, right: 20, bottom: 40, left: 80 };
+  const pw = width - pad.left - pad.right;
+  const ph = height - pad.top - pad.bottom;
+  const max = Math.max(...rows.flatMap((r) => [r.revenue, r.profit]), 1);
+  const x = (i) => pad.left + (pw / Math.max(rows.length - 1, 1)) * i;
+  const y = (v) => pad.top + ph - (v / max) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  [["revenue", COLORS[0], "Выручка"], ["profit", COLORS[1], "Прибыль"]].forEach(([key, color]) => {
+    const d = rows.map((r, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(r[key])}`).join(" ");
+    svg.appendChild(createSvg("path", { d, fill: "none", stroke: color, "stroke-width": 2 }));
+    rows.forEach((r, i) => {
+      const c = createSvg("circle", { cx: x(i), cy: y(r[key]), r: 3, fill: color });
+      const t = document.createElementNS(SVG_NS, "title");
+      t.textContent = `${r.month} ${key === "revenue" ? "выручка" : "прибыль"}: ${formatValue(r[key])}`;
+      c.appendChild(t);
+      svg.appendChild(c);
+    });
+  });
+  rows.forEach((r, i) => {
+    svg.appendChild(svgText(x(i), height - 12, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  });
+  box.appendChild(svg);
+}
+
+function renderPlaysChart(rows) {
+  const box = dashEls.plays;
+  box.innerHTML = "";
+  const top = [...rows].sort((a, b) => b.tickets - a.tickets).slice(0, 12);
+  if (!top.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
+
+  const width = Math.max(box.clientWidth, 360);
+  const rowH = 22;
+  const height = top.length * rowH + 20;
+  const pad = { top: 10, right: 20, bottom: 20, left: 220 };
+  const pw = width - pad.left - pad.right;
+  const max = Math.max(...top.map((r) => r.tickets), 1);
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  top.forEach((r, i) => {
+    const y = pad.top + i * rowH;
+    const w = (r.tickets / max) * pw;
+    svg.appendChild(createSvg("rect", { x: pad.left, y: y + 2, width: Math.max(w, 1), height: rowH - 6, fill: COLORS[i % COLORS.length], rx: 2 }));
+    svg.appendChild(svgText(pad.left - 8, y + rowH - 6, r.name.slice(0, 32), { "text-anchor": "end", fill: "#1b1f24", "font-size": 11 }));
+    svg.appendChild(svgText(pad.left + w + 6, y + rowH - 6, formatValue(r.tickets), { fill: "#6b7480", "font-size": 11 }));
+  });
+  box.appendChild(svg);
+}
+
+function renderScatterChart(rows) {
+  const box = dashEls.scatter;
+  box.innerHTML = "";
+  const pts = rows.filter((r) => r.avg_fill != null && r.revenue_per_show != null);
+  if (!pts.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
+
+  const width = Math.max(box.clientWidth, 360);
+  const height = 260;
+  const pad = { top: 14, right: 20, bottom: 34, left: 70 };
+  const pw = width - pad.left - pad.right;
+  const ph = height - pad.top - pad.bottom;
+  const maxX = Math.max(...pts.map((r) => r.revenue_per_show), 1);
+  const maxY = Math.max(...pts.map((r) => r.avg_fill), 100);
+  const sx = (v) => pad.left + (v / maxX) * pw;
+  const sy = (v) => pad.top + ph - (v / maxY) * ph;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: pad.top + ph, y2: pad.top + ph, stroke: "#d7dce5" }));
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left, y1: pad.top, y2: pad.top + ph, stroke: "#d7dce5" }));
+  pts.forEach((r, i) => {
+    const c = createSvg("circle", { cx: sx(r.revenue_per_show), cy: sy(r.avg_fill), r: 4 + Math.min(r.shows, 10), fill: COLORS[i % COLORS.length], opacity: 0.7 });
+    const t = document.createElementNS(SVG_NS, "title");
+    t.textContent = `${r.name}: ${formatValue(r.revenue_per_show)} ₽/показ, ${r.avg_fill}%`;
+    c.appendChild(t);
+    svg.appendChild(c);
+  });
+  box.appendChild(svg);
+}
+
+function renderWeekdayChart(rows) {
+  const box = dashEls.weekday;
+  box.innerHTML = "";
+  if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
+
+  const width = Math.max(box.clientWidth, 360);
+  const height = 200;
+  const pad = { top: 14, right: 20, bottom: 30, left: 60 };
+  const pw = width - pad.left - pad.right;
+  const ph = height - pad.top - pad.bottom;
+  const max = Math.max(...rows.map((r) => r.avg_fill || 0), 1);
+  const bw = Math.max(10, (pw / rows.length) * 0.6);
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  rows.forEach((r, i) => {
+    const x = pad.left + (pw / rows.length) * (i + 0.5);
+    const h = ((r.avg_fill || 0) / max) * ph;
+    svg.appendChild(createSvg("rect", { x: x - bw / 2, y: pad.top + ph - h, width: bw, height: Math.max(h, 0), fill: COLORS[i % COLORS.length], rx: 3 }));
+    svg.appendChild(svgText(x, height - 10, r.weekday, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  });
+  box.appendChild(svg);
+}
+
+function renderHeatmap(rows) {
+  const box = dashEls.heatmap;
+  box.innerHTML = "";
+  if (!rows.length) { box.innerHTML = `<p class="empty">Нет данных</p>`; return; }
+
+  const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  const slots = [...new Set(rows.map((r) => r.slot))].sort();
+  const index = new Map(rows.map((r) => [`${r.weekday}-${r.slot}`, r.avg_fill]));
+  const max = Math.max(...rows.map((r) => r.avg_fill || 0), 1);
+
+  const cell = 34;
+  const width = slots.length * cell + 60;
+  const height = days.length * cell + 30;
+
+  const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height });
+  days.forEach((d, i) => {
+    svg.appendChild(svgText(40, 20 + i * cell + cell / 2, d, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    slots.forEach((s, j) => {
+      const v = index.get(`${d}-${s}`);
+      const intensity = v != null ? v / max : 0;
+      const fill = v != null ? `rgba(47,91,211,${0.15 + intensity * 0.75})` : "#f1f3f7";
+      svg.appendChild(createSvg("rect", { x: 60 + j * cell, y: 8 + i * cell, width: cell - 2, height: cell - 2, fill, rx: 3 }));
+      if (v != null) svg.appendChild(svgText(60 + j * cell + cell / 2 - 1, 8 + i * cell + cell / 2 + 4, `${v}%`, { "text-anchor": "middle", fill: "#fff", "font-size": 10 }));
+    });
+  });
+  slots.forEach((s, j) => {
+    svg.appendChild(svgText(60 + j * cell + cell / 2 - 1, height - 8, s, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+  });
+  box.appendChild(svg);
+}
+
+function showDash() {
+  els.chartsView.classList.add("hidden");
+  dashEls.view.classList.remove("hidden");
+  if (app.dataset) loadDashboard(app.dataset.filename);
+}
+
+function showCharts() {
+  dashEls.view.classList.add("hidden");
+  els.chartsView.classList.remove("hidden");
+}
+
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.remove("is-active"));
+    tab.classList.add("is-active");
+    if (tab.dataset.tab === "dash") showDash();
+    else showCharts();
+  });
+});
+
+dashEls.back.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t.dataset.tab === "chart"));
+  showCharts();
+});
+
 boot();

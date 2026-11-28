@@ -41,6 +41,10 @@
         <span id="file-meta" class="file-meta muted"></span>
       </div>
       <div class="topbar-actions">
+	<div class="tabs" role="tablist">
+		<button class="tab is-active" data-tab="chart" type="button">Графики</button>
+		<button class="tab" data-tab="dash" type="button">Дашборд</button>
+	</div>
         <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
         <button id="new-file-button" class="button secondary small" type="button">Другой файл</button>
       </div>
@@ -108,6 +112,47 @@
       </footer>
     </div>
   </div>
+  
+  <section id="view-dash" class="dash-view hidden">
+  <header class="topbar">
+    <div>
+      <span id="dash-file-label" class="file-title"></span>
+      <span class="file-meta muted">Аналитический дашборд</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="dash-back" class="button secondary small" type="button">К графикам</button>
+    </div>
+  </header>
+
+  <div class="dash-body">
+    <div id="dash-kpi" class="kpi-grid"></div>
+
+    <section class="dash-card">
+      <h3>Динамика по месяцам: выручка и прибыль</h3>
+      <div id="dash-month" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Репертуар: зрители по постановкам (топ-12)</h3>
+      <div id="dash-plays" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Репертуар: выручка с показа × заполняемость</h3>
+      <div id="dash-scatter" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Расписание: заполняемость по дням недели</h3>
+      <div id="dash-weekday" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Расписание: тепловая карта день × слот</h3>
+      <div id="dash-heatmap" class="dash-chart"></div>
+    </section>
+  </div>
+</section>
 
   <script src="/static/app.js"></script>
 </body>
