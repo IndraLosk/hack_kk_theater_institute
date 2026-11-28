@@ -68,6 +68,10 @@
         <span id="file-meta" class="file-meta muted"></span>
       </div>
       <div class="topbar-actions">
+        <div class="tabs" role="tablist">
+          <button class="tab is-active" data-tab="chart" type="button">Графики</button>
+          <button class="tab" data-tab="dash" type="button">Дашборд</button>
+        </div>
         <button class="theme-toggle" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая или тёмная тема"></button>
         <button id="add-data-button" class="button primary small" type="button">Добавить данные</button>
         <button id="new-file-button" class="button secondary small" type="button">Другой файл</button>
@@ -136,6 +140,67 @@
       </footer>
     </div>
   </div>
+  
+  <section id="view-dash" class="dash-view hidden">
+  <header class="topbar">
+    <div>
+      <span id="dash-file-label" class="file-title"></span>
+      <span class="file-meta muted">Аналитический дашборд</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="dash-back" class="button secondary small" type="button">К графикам</button>
+    </div>
+  </header>
+
+  <div class="dash-body">
+    <div id="dash-kpi" class="kpi-grid"></div>
+    <div id="dash-plans" class="plan-row"></div>
+
+    <section class="dash-card">
+      <h3>Динамика по месяцам: выручка и прибыль</h3>
+      <p class="hint muted small">Суммы за каждый месяц. Синяя линия — выручка, оранжевая — прибыль (сборы минус расходы).</p>
+      <div id="dash-month" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card">
+      <h3>Репертуар: зрители по постановкам (топ-12)</h3>
+      <p class="hint muted small">Сколько билетов продано на каждую постановку за период. Чем длиннее полоса — тем популярнее спектакль.</p>
+      <div id="dash-plays" class="dash-chart"></div>
+    </section>
+
+    <section class="dash-card hidden">
+      <h3>Карта постановок: выручка и заполняемость</h3>
+      <p class="hint muted small">
+    </p>
+    <div id="dash-scatter" class="dash-chart tall"></div>
+  </section>
+
+    <section class="dash-card">
+      <h3>Расписание: заполняемость по дням недели</h3>
+      <p class="hint muted small">Средний процент заполнения зала по дням. Помогает выбрать, в какой день ставить спектакли.</p>
+      <div id="dash-weekday" class="dash-chart"></div>
+    </section>
+
+    <div class="lifecycle-grid">
+      <section class="dash-card">
+        <h3>Жизненный цикл: репертуарные постановки</h3>
+        <p class="hint muted small">Спектакли, которые идут 3 раза и больше. Видно, как меняется заполняемость от показа к показу.</p>
+        <div class="play-controls">
+          <div id="rep-picker"></div>
+          <button id="rep-load" class="button primary small" type="button">Показать</button>
+        </div>
+        <div id="rep-timeline" class="dash-chart"></div>
+      </section>
+
+      <section class="dash-card">
+        <h3>Единичные мероприятия</h3>
+        <p class="hint muted small">Тематические показы, конкурсы, специальные события — один показ за период.</p>
+        <div id="single-list" class="single-list"></div>
+      </section>
+    </div>
+  </div>
+	
+</section>
 
   <div id="curtain" class="curtain" aria-hidden="true">
     <div class="curtain-half curtain-half--left"></div>
