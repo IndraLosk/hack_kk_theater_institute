@@ -6,7 +6,8 @@ from app.services.errors import (
     UnsupportedFormatError,
     ValidationError,
 )
-from data.xlsx import XlsxParseError, parse_xlsx
+from data.events import parse_events
+from data.xlsx import XlsxParseError
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ def store_upload(filename: str, data: bytes) -> str:
         raise PayloadTooLargeError("Файл больше 20 МБ")
 
     try:
-        parsed = parse_xlsx(data)
+        parsed = parse_events(data)
     except XlsxParseError as exc:
         raise ValidationError(str(exc)) from exc
 

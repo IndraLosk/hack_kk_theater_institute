@@ -1,4 +1,4 @@
-from app.services import cache, datasets
+from app.services import datasets
 from app.services.errors import ConflictError, NotFoundError, ValidationError
 from data.values import coerce
 from data.writer import (
@@ -39,7 +39,7 @@ def add_row(
     except XlsxWriteError as exc:
         raise ValidationError(str(exc)) from exc
 
-    cache.drop(path.name)
+    datasets.drop_caches(path.name)
     return {"status": "ok", "file": path.name, "sheet": title}
 
 

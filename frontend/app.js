@@ -1313,7 +1313,7 @@ async function loadAddFile(name) {
   setAddStatus("Читаем файл…");
   try {
     const dataset = await fetchDataset(name);
-    addState.dataset = dataset;
+    addState.dataset = { ...dataset, sheets: dataset.source_sheets ?? dataset.sheets };
     addState.file = name;
 
     const options = dataset.sheets.map((sheet, index) => ({

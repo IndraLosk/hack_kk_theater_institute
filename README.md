@@ -1,10 +1,10 @@
 # hack_kk_theater_institute
 
 Веб-приложение для кейса Театрального института имени Бориса Щукина: загружаем
-Excel-файл с данными театра, смотрим интерактивные графики по листам/столбцам/периодам
-и дописываем строки обратно в файл.
+Excel-файл с данными театра, смотрим интерактивные графики по декомпозированной таблице
+мероприятий и дописываем строки обратно в исходный файл.
 
-- Бэкенд: FastAPI + openpyxl, отдаёт страницу и JSON API.
+- Бэкенд: FastAPI + openpyxl + pandas, отдаёт страницу и JSON API.
 - Фронтенд: обычные HTML/CSS/JS без сборки, графики рисуются в SVG.
 - База данных не нужна: данные лежат в `.xlsx` в `backend/uploads/`.
 
@@ -68,9 +68,11 @@ backend/                 # бэкенд: HTTP и работа с данными
     core/config.py       # настройки (env)
     services/            # оркестрация: uploads, datasets, rows, storage, cache, errors
   data/                  # работа с данными, без FastAPI
+    decompose_excel.py   # нормализация исходных листов в таблицу мероприятий
+    events.py            # преобразование DataFrame в JSON для графиков
     values.py            # "30.09.2025", "5", "0,845" → дата / число / текст
-    xlsx/                # чтение: cells, headers, dates, parser
-    writer/              # запись: xml, styles, archive, writer
+    xlsx/                # чтение исходных листов для редактора
+    writer/              # запись: xml, styles, archive, writer, columns
   uploads/               # загруженные .xlsx (в git не попадают)
 frontend/                # вёрстка без сборки, отдаётся как /static
   index.html
@@ -88,7 +90,8 @@ frontend/                # вёрстка без сборки, отдаётся 
 | новый эндпоинт | `backend/app/api/routes/*.py` + `api/router.py` |
 | формат запроса/ответа | `backend/app/schemas/` |
 | правила загрузки, кэш, добавление строк | `backend/app/services/` |
-| разбор Excel, типы и имена колонок, даты | `backend/data/xlsx/` |
+| нормализацию и расчёт полей мероприятий | `backend/data/decompose_excel.py` |
+| исходные листы и заголовки для редактора | `backend/data/xlsx/` |
 | запись строк и листов в .xlsx | `backend/data/writer/` |
 | разбор введённых значений | `backend/data/values.py` |
 | настройки приложения | `backend/app/core/config.py` |
@@ -132,7 +135,7 @@ frontend/                # вёрстка без сборки, отдаётся 
 | --- | --- | --- |
 | GET | `/health` | проверка живости |
 | GET | `/api/files` | список загруженных файлов |
-| GET | `/api/data?file=<имя>` | разобранный файл: листы, колонки с типами, строки |
+| GET | `/api/data?file=<имя>` | декомпозированные мероприятия в `sheets`; исходные листы для редактора в `source_sheets` |
 | POST | `/upload` | загрузка `.xlsx` (multipart, до 20 МБ) |
 | POST | `/api/rows` | добавить строку или создать лист |
 
