@@ -490,9 +490,53 @@ function columnIndex(sheet, name) {
   return sheet.columns.findIndex((column) => column.name === name && !column.hidden);
 }
 
+function monthColumn(sheet) {
+  if (!sheet?.columns) return null;
+  return (
+    sheet.columns.find((column) => String(column.source || "").toLowerCase() === "лист") ||
+    sheet.columns.find((column) => String(column.name || "").trim().toLowerCase() === "лист") ||
+    null
+  );
+}
+
+function monthLabel(value) {
+  const match = /^(.+?)_(\d{4})$/.exec(String(value || "").trim());
+  return match ? `${match[1]} ${match[2]}` : String(value || "");
+}
+
+function datasetMonths() {
+  const firstDate = new Map();
+  for (const sheet of app.dataset?.sheets || []) {
+    const column = monthColumn(sheet);
+    if (!column) continue;
+    const index = sheet.columns.indexOf(column);
+    const dateColumn = sheet.columns.find((item) => item.type === "date");
+    for (const row of sheet.rows || []) {
+      const value = row[index];
+      if (typeof value !== "string" || !value.trim()) continue;
+      const iso = dateColumn ? String(row[dateColumn.index] || "") : "";
+      const known = firstDate.get(value);
+      if (known === undefined || (iso && iso < known)) firstDate.set(value, iso || known || "");
+    }
+  }
+  return [...firstDate.entries()]
+    .sort((a, b) => (a[1] || "9999").localeCompare(b[1] || "9999"))
+    .map(([value]) => value);
+}
+
 function chartSheet(chart) {
   if (!app.dataset) return null;
-  return chart.sheet === "all" ? app.merged : app.dataset.sheets[Number(chart.sheet)];
+  if (chart.sheet === "all") return app.merged;
+
+  const key = String(chart.sheet);
+  if (/^\d+$/.test(key)) return app.dataset.sheets[Number(key)];
+
+  const column = monthColumn(app.merged);
+  if (!column) return app.merged;
+
+  const index = app.merged.columns.indexOf(column);
+  const rows = (app.merged.rows || []).filter((row) => row[index] === chart.sheet);
+  return { name: monthLabel(chart.sheet), columns: app.merged.columns, rows };
 }
 
 function dateRangeFor(sheet, xIndex) {
@@ -858,11 +902,23 @@ function chartDefaults() {
 }
 
 function reloadChartOptions(chart) {
-  const sheetOptions = [
-    { value: "all", label: `Все листы (${app.dataset.sheets.length})` },
-    ...app.dataset.sheets.map((sheet, index) => ({ value: String(index), label: sheet.name })),
-  ];
+  const months = datasetMonths();
+  const useMonths = months.length > 0;
+  const sheetOptions = useMonths
+    ? [
+        { value: "all", label: `Все месяцы (${months.length})` },
+        ...months.map((month) => ({ value: month, label: monthLabel(month) })),
+      ]
+    : [
+        { value: "all", label: `Все листы (${app.dataset.sheets.length})` },
+        ...app.dataset.sheets.map((sheet, index) => ({ value: String(index), label: sheet.name })),
+      ];
+
+  if (!sheetOptions.some((option) => option.value === chart.sheet)) chart.sheet = "all";
   chart.sheetPicker.setOptions(sheetOptions, chart.sheet);
+
+  const sheetLabel = chart.card.querySelector(".chart-settings .field span");
+  if (sheetLabel) sheetLabel.textContent = useMonths ? "Месяц" : "Лист";
 
   const sheet = chartSheet(chart);
   const columns = columnsWithIndexes(sheet);
@@ -991,7 +1047,7 @@ function addChart(settings) {
     onChange: (value) => {
       chart.sheet = value;
       reloadChartOptions(chart);
-      syncChartBounds(chart, false);
+      syncChartBounds(chart, true);
       renderAll();
     },
   });

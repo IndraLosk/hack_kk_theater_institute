@@ -275,13 +275,21 @@ def load_events(file_path):
 
     df = pd.concat(sheets, ignore_index=True)
 
-    costs = df[["расходы", "гонорар", "РАО"]].fillna(0).sum(axis=1)
+    # колонок РАО/гонорара может не быть в конкретном файле — считаем по тем, что есть
+    cost_columns = [name for name in ("расходы", "гонорар", "РАО") if name in df.columns]
+    costs = df[cost_columns].fillna(0).sum(axis=1) if cost_columns else 0
 
     df["прибыль"] = df["фактическая_сумма"] - costs
 
     planned_count = df["плановое_количество"].replace(0, np.nan)
 
     df["заполненность_зала"] = df["фактическое_количество"] / planned_count
+
+    # если в файле не было части колонок, dropna(axis=1) их выкинул —
+    # возвращаем пустыми, чтобы структура результата оставалась одинаковой
+    for column in RESULT_COLUMNS:
+        if column not in df.columns:
+            df[column] = pd.NA
 
     return (
         df[RESULT_COLUMNS]
