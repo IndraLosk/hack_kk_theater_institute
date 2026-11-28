@@ -2812,7 +2812,6 @@ function renderHallFill() {
   const seats = sessions.reduce((sum, row) => sum + (Number(row.seats) || 0), 0);
   const fill = seats ? (sold / seats) * 100 : 0;
   const soldOutCount = sessions.filter((row) => row.soldOut).length;
-  const withoutData = sessions.filter((row) => !row.seats).length;
 
   total.textContent = formatFillPercent(fill);
   const parts = [
@@ -2820,7 +2819,6 @@ function renderHallFill() {
     `продано ${formatValue(sold)} из ${formatValue(seats)} мест`,
   ];
   if (soldOutCount) parts.push(`выкуплено полностью: ${soldOutCount}`);
-  if (withoutData) parts.push(`вне расчёта: ${withoutData}`);
   meta.textContent = parts.join(" · ");
 
   toggle.hidden = false;
