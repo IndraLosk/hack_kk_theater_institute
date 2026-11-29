@@ -27,6 +27,8 @@ NUMERIC_COLUMNS = {
     "расходы",
     "гонорар",
     "РАО",
+    "прибыль",
+    "заполненность_зала",
 }
 
 TEXT_COLUMNS = [
@@ -124,6 +126,18 @@ def get_layout(raw, sheet_name):
             sheet_name,
             required=False,
         ),
+        "прибыль": header_position(
+            second_header,
+            "прибыль",
+            sheet_name,
+            required=False,
+        ),
+        "заполненность_зала": header_position(
+            second_header,
+            "% заполненности зала",
+            sheet_name,
+            required=False,
+        ),
         "примечание": header_position(
             second_header,
             {"примечание", "договор"},
@@ -190,6 +204,13 @@ def to_numeric_column(series, sheet_name, column_name):
         .str.replace(" ", "", regex=False)
         .str.replace(",", ".", regex=False)
     )
+
+    # data_only=True возвращает ошибки формул Excel как текст. Для вычисляемых
+    # полей это отсутствующее значение, а не повод отклонить весь отчёт:
+    # ниже прибыль и заполняемость будут пересчитаны из доступных колонок.
+    if column_name in {"прибыль", "заполненность_зала"}:
+        excel_errors = {"#DIV/0!", "#N/A", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#NULL!"}
+        text = text.mask(text.str.upper().isin(excel_errors))
 
     result = pd.to_numeric(text, errors="coerce")
 
@@ -275,15 +296,30 @@ def load_events(file_path):
 
     df = pd.concat(sheets, ignore_index=True)
 
-    # колонок РАО/гонорара может не быть в конкретном файле — считаем по тем, что есть
-    cost_columns = [name for name in ("расходы", "гонорар", "РАО") if name in df.columns]
-    costs = df[cost_columns].fillna(0).sum(axis=1) if cost_columns else 0
+    # dropna(axis=1) выше убирает полностью пустые необязательные колонки.
+    # Восстанавливаем их перед расчётами, чтобы отчёт без РАО или прибыли
+    # обрабатывался так же корректно, как полный отчёт.
+    for column in NUMERIC_COLUMNS:
+        if column not in df:
+            df[column] = pd.Series(np.nan, index=df.index, dtype="float64")
 
-    df["прибыль"] = df["фактическая_сумма"] - costs
+    costs = df[["расходы", "гонорар", "РАО"]].fillna(0).sum(axis=1)
+
+    # Прибыль в отчёте может учитывать РАО и другие удержания, не вынесенные
+    # в отдельные колонки. Поэтому сохраняем значение источника, а формулой
+    # заполняем только пропуски.
+    calculated_profit = df["фактическая_сумма"] - costs
+    df["прибыль"] = df["прибыль"].fillna(calculated_profit)
 
     planned_count = df["плановое_количество"].replace(0, np.nan)
+    calculated_fill = df["фактическое_количество"] / planned_count * 100
 
-    df["заполненность_зала"] = df["фактическое_количество"] / planned_count
+    # В исходном Excel проценты обычно хранятся как доли (0,845), а редактор
+    # принимает привычные проценты (84,5). Поддерживаем оба представления и
+    # всегда возвращаем значение в процентах, а не смешиваем шкалы на листе.
+    source_fill = df["заполненность_зала"]
+    source_fill = source_fill.where(source_fill.abs() > 1.5, source_fill * 100)
+    df["заполненность_зала"] = source_fill.fillna(calculated_fill)
 
     # если в файле не было части колонок, dropna(axis=1) их выкинул —
     # возвращаем пустыми, чтобы структура результата оставалась одинаковой

@@ -71,6 +71,17 @@ def cell_xml(
 
 def insert_row(xml: str, row: int, cells: str) -> str:
     row_xml = f'<row r="{row}">{cells}</row>'
+
+    # Целевой номер может уже быть у пустой форматированной строки. Её нужно
+    # заменить, иначе duplicate row r="..." по-разному читается разными
+    # движками Excel: openpyxl обычный видит новую запись, read_only — пустую.
+    for match in re.finditer(r'<row\b[^>]*?\br="(\d+)"[^>]*?(?:/>|>.*?</row>)', xml, re.S):
+        existing = int(match.group(1))
+        if existing == row:
+            return xml[: match.start()] + row_xml + xml[match.end() :]
+        if existing > row:
+            return xml[: match.start()] + row_xml + xml[match.start() :]
+
     if "</sheetData>" in xml:
         return xml.replace("</sheetData>", f"{row_xml}</sheetData>", 1)
     return re.sub(r"<sheetData\s*/>", f"<sheetData>{row_xml}</sheetData>", xml, count=1)

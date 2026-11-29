@@ -459,7 +459,7 @@ function buildMergedSheet(dataset) {
     const mapping = sheet.columns.map((column) =>
       column.hidden ? null : position.get(keyOf(column)),
     );
-    for (const row of sheet.rows) {
+    for (const row of sheet.rows || []) {
       const merged = new Array(columns.length).fill(null);
       mapping.forEach((target, source) => {
         if (target === null || target === undefined) return;
@@ -654,6 +654,25 @@ function niceStep(maxValue, targetTicks) {
   return multiplier * power;
 }
 
+function chartYDomain(series) {
+  let minValue = 0;
+  let maxValue = 0;
+  for (const item of series) {
+    for (const point of item.points) {
+      if (!Number.isFinite(point.value)) continue;
+      minValue = Math.min(minValue, point.value);
+      maxValue = Math.max(maxValue, point.value);
+    }
+  }
+
+  if (minValue === maxValue) maxValue = minValue + 1;
+  const step = niceStep(maxValue - minValue, 5);
+  const bottom = Math.floor(minValue / step) * step;
+  let top = Math.ceil(maxValue / step) * step;
+  if (top === bottom) top += step;
+  return { bottom, top, step };
+}
+
 function pickTicks(count) {
   if (count <= 8) return [...Array(count).keys()];
   const ticks = [];
@@ -736,23 +755,16 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
   const plotWidth = width - padding.left - padding.right;
   const plotHeight = height - padding.top - padding.bottom;
 
-  let maxValue = 0;
-  for (const item of series) {
-    for (const point of item.points) maxValue = Math.max(maxValue, point.value);
-  }
-  if (maxValue === 0) maxValue = 1;
-
-  const step = niceStep(maxValue, 5);
-  const top = Math.ceil(maxValue / step) * step;
+  const { bottom, top, step } = chartYDomain(series);
 
   const xAt = (index) => padding.left + (plotWidth / Math.max(keys.length, 1)) * (index + 0.5);
-  const yAt = (value) => padding.top + plotHeight - (value / top) * plotHeight;
+  const yAt = (value) => padding.top + ((top - value) / (top - bottom)) * plotHeight;
 
   const withYear = xIsDate && keys[0].slice(0, 4) !== keys[keys.length - 1].slice(0, 4);
 
   const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, width, height, role: "img" });
 
-  for (let value = 0; value <= top + step * 0.001; value += step) {
+  for (let value = bottom; value <= top + step * 0.001; value += step) {
     const y = yAt(value);
     svg.appendChild(
       createSvg("line", {
@@ -822,9 +834,9 @@ function paintChart({ box, legendEl, emptyEl, series, keys, xIsDate, isDay = fal
         const offset = point.x - (barWidth * series.length) / 2 + seriesIndex * barWidth;
         const rect = createSvg("rect", {
           x: offset + 1,
-          y: point.y,
+          y: Math.min(point.y, baseline),
           width: Math.max(barWidth - 2, 1),
-          height: Math.max(baseline - point.y, 0),
+          height: Math.abs(baseline - point.y),
           fill: item.color,
           opacity: 0.35,
           rx: 2,
@@ -1906,6 +1918,9 @@ async function afterSave(file, sheet) {
       reloadChartOptions(chart);
       syncChartBounds(chart, true);
     }
+    // После создания дополнительного листа сразу показываем его данные,
+    // а не оставляем пользователя на дашборде исходного отчёта.
+    showCharts();
     renderAll();
   }
 
@@ -2216,9 +2231,9 @@ function renderDashboard() {
 }
 
 const MONTH_METRICS = [
-  { value: "revenue", label: "Выручка, ₽", allowCumulative: true, planField: "revenue_plan_pct" },
+  { value: "revenue", label: "Выручка, ₽", allowCumulative: true, planField: "plan_revenue", planLabel: "План, ₽" },
   { value: "profit", label: "Прибыль, ₽", allowCumulative: true, planField: null },
-  { value: "tickets", label: "Продано билетов", allowCumulative: true, planField: "tickets_plan_pct" },
+  { value: "tickets", label: "Продано билетов", allowCumulative: true, planField: "plan_tickets", planLabel: "План, билетов" },
   { value: "avg_fill", label: "Средняя заполняемость, %", allowCumulative: false, planField: null },
   { value: "avg_ticket_price", label: "Средняя цена билета, ₽", allowCumulative: false, planField: null },
 ];
@@ -2258,10 +2273,12 @@ function updateMonthControls(metricCfg) {
 
   const cumAllowed = Boolean(metricCfg?.allowCumulative);
   cumWrap.classList.toggle("is-disabled", !cumAllowed);
+  cumCb.disabled = !cumAllowed;
   if (!cumAllowed) { cumCb.checked = false; monthState.cumulative = false; }
 
   const planAllowed = Boolean(metricCfg?.planField);
   planWrap.classList.toggle("is-disabled", !planAllowed);
+  planCb.disabled = !planAllowed;
   if (!planAllowed) { planCb.checked = false; monthState.comparePlan = false; }
 }
 
@@ -2284,24 +2301,24 @@ function renderMonthChart(rows) {
   });
   series.push({ name: metricCfg.label, color: COLORS[0], points: mainPoints });
 
-  // вторая линия — план, если включено
+  // План и факт всегда показываем в одних единицах. При накопительном
+  // итоге накапливаем обе серии, иначе линии нельзя корректно сравнивать.
   if (monthState.comparePlan && metricCfg.planField) {
-    // накопление плана невозможно (план — это %, а не сумма),
-    // поэтому при cumulative показываем план только как горизонтальную линию 100%
-    if (!monthState.cumulative) {
-      series.push({
-        name: "План, %",
-        color: COLORS[1],
-        points: rows.map((r) => ({ month: r.month, value: r[metricCfg.planField] ?? 0 })),
-        dashed: true,
-      });
-    }
+    let planAcc = 0;
+    series.push({
+      name: metricCfg.planLabel || "План",
+      color: COLORS[1],
+      points: rows.map((r) => {
+        const value = r[metricCfg.planField] ?? 0;
+        if (monthState.cumulative) planAcc += value;
+        return { month: r.month, value: monthState.cumulative ? planAcc : value };
+      }),
+      dashed: true,
+    });
   }
 
-  // ось Y
-  let maxY;
-  if (monthState.cumulative && monthState.comparePlan) maxY = 100;
-  else maxY = Math.max(...series.flatMap((s) => s.points.map((p) => p.value)), 1);
+  // Общая ось Y: учитывает план, факт и отрицательную прибыль.
+  const { bottom, top, step } = chartYDomain(series);
 
   const width = Math.max(box.clientWidth, 360);
   const height = 320;
@@ -2310,25 +2327,25 @@ function renderMonthChart(rows) {
   const ph = height - pad.top - pad.bottom;
 
   const xAt = (i) => pad.left + (pw / Math.max(rows.length, 1)) * (i + 0.5);
-  const yAt = (v) => pad.top + ph - (v / maxY) * ph;
+  const yAt = (v) => pad.top + ((top - v) / (top - bottom)) * ph;
+  const baseline = yAt(0);
 
   const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
 
   // сетка и деления
-  const step = niceStep(maxY, 5);
-  const top = Math.ceil(maxY / step) * step;
-  for (let v = 0; v <= top + step * 0.001; v += step) {
+  for (let v = bottom; v <= top + step * 0.001; v += step) {
     const y = yAt(v);
-    svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: y, y2: y, stroke: "#eceff4" }));
-    svg.appendChild(svgText(pad.left - 10, y + 4, formatValue(v), { "text-anchor": "end", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: y, y2: y, stroke: "var(--grid)" }));
+    svg.appendChild(svgText(pad.left - 10, y + 4, formatValue(v), { "text-anchor": "end", fill: "var(--muted)", "font-size": 11 }));
   }
+  svg.appendChild(createSvg("line", { x1: pad.left, x2: pad.left + pw, y1: baseline, y2: baseline, stroke: "var(--axis)" }));
 
   // ось X — месяцы
   rows.forEach((r, i) => {
-    svg.appendChild(svgText(xAt(i), height - 30, r.month, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
+    svg.appendChild(svgText(xAt(i), height - 30, r.month, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
   });
-  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 }));
-  const yLbl = svgText(20, pad.top + ph / 2, metricCfg.label, { "text-anchor": "middle", fill: "#6b7480", "font-size": 11 });
+  svg.appendChild(svgText(pad.left + pw / 2, height - 8, "Месяц", { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 }));
+  const yLbl = svgText(20, pad.top + ph / 2, metricCfg.label, { "text-anchor": "middle", fill: "var(--muted)", "font-size": 11 });
   yLbl.setAttribute("transform", `rotate(-90 20 ${pad.top + ph / 2})`);
   svg.appendChild(yLbl);
 
@@ -2339,8 +2356,15 @@ function renderMonthChart(rows) {
     if (monthState.type === "bar" && !s.dashed) {
       const bw = Math.max(6, (pw / rows.length) * 0.55);
       pts.forEach((pt) => {
-        const h = Math.max(pad.top + ph - pt.y, 0);
-        const rect = createSvg("rect", { x: pt.x - bw / 2, y: pt.y, width: bw, height: h, fill: s.color, opacity: 0.85, rx: 2 });
+        const rect = createSvg("rect", {
+          x: pt.x - bw / 2,
+          y: Math.min(pt.y, baseline),
+          width: bw,
+          height: Math.abs(baseline - pt.y),
+          fill: s.color,
+          opacity: 0.85,
+          rx: 2,
+        });
         const t = document.createElementNS(SVG_NS, "title");
         t.textContent = `${pt.label}: ${formatValue(pt.value)}`;
         rect.appendChild(t);
@@ -2351,7 +2375,7 @@ function renderMonthChart(rows) {
 
     if (monthState.type === "area" && !s.dashed && series.length === 1) {
       const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-      svg.appendChild(createSvg("path", { d: `${d} L ${pts[pts.length - 1].x} ${pad.top + ph} L ${pts[0].x} ${pad.top + ph} Z`, fill: s.color, opacity: 0.15 }));
+      svg.appendChild(createSvg("path", { d: `${d} L ${pts[pts.length - 1].x} ${baseline} L ${pts[0].x} ${baseline} Z`, fill: s.color, opacity: 0.15 }));
     }
 
     const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
@@ -2714,23 +2738,38 @@ function renderTimeline(box, shows, emptyText) {
   const pad = { top: 20, right: 20, bottom: 60, left: 70 };
   const pw = width - pad.left - pad.right;
   const ph = height - pad.top - pad.bottom;
-  const max = Math.max(...shows.map((s) => s.fill || 0), 100);
+  const max = Math.max(...shows.map((s) => s.fill ?? 0), 100);
   const x = (i) => pad.left + (pw / Math.max(shows.length - 1, 1)) * i;
   const y = (v) => pad.top + ph - (v / max) * ph;
+  const hasFill = (s) => typeof s.fill === "number" && Number.isFinite(s.fill);
 
   const svg = createSvg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img" });
-  const d = shows.map((s, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(s.fill || 0)}`).join(" ");
-  svg.appendChild(createSvg("path", { d, fill: "none", stroke: COLORS[0], "stroke-width": 2 }));
+  let d = "";
+  let continues = false;
+  shows.forEach((s, i) => {
+    if (!hasFill(s)) {
+      continues = false;
+      return;
+    }
+    d += `${continues ? "L" : "M"} ${x(i)} ${y(s.fill)} `;
+    continues = true;
+  });
+  if (d) {
+    svg.appendChild(createSvg("path", { d, fill: "none", stroke: COLORS[0], "stroke-width": 2 }));
+  }
 
   shows.forEach((s, i) => {
+    if (!hasFill(s)) return;
     const c = createSvg("circle", {
-      cx: x(i), cy: y(s.fill || 0),
+      cx: x(i), cy: y(s.fill),
       r: s.is_premiere ? 7 : 4,
       fill: s.is_premiere ? COLORS[1] : COLORS[0],
       stroke: "var(--card)", "stroke-width": 1.5,
     });
     const t = document.createElementNS(SVG_NS, "title");
-    t.textContent = `${s.date}: ${s.fill}% · ${s.tickets} бил. · ${formatValue(s.revenue || 0)} ₽`;
+    const tickets = s.tickets == null ? "—" : s.tickets;
+    const revenue = s.revenue == null ? "—" : `${formatValue(s.revenue)} ₽`;
+    t.textContent = `${s.date}: ${s.fill}% · ${tickets} бил. · ${revenue}`;
     c.appendChild(t);
     svg.appendChild(c);
   });
