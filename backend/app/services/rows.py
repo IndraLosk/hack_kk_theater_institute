@@ -126,7 +126,11 @@ def _append_row(
         if value is not None:
             values[remap(column["index"])] = value
 
-    base = remap(len(sheet["columns"]))
+    # В разобранной таблице могут быть пропущенные пустые и скрытые колонки,
+    # поэтому их количество не совпадает с последним физическим индексом XLSX.
+    # Новые поля ставим строго после последнего существующего индекса.
+    next_index = max((column["index"] for column in sheet["columns"]), default=-1) + 1
+    base = remap(next_index)
     fresh: list[str] = []
     fresh_keys = set()
 

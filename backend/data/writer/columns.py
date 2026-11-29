@@ -22,6 +22,7 @@ def delete_columns(path: Path, sheet: str, indexes: list[int]) -> None:
     xml, part = _read_sheet(path, sheet)
 
     for index in sorted(set(indexes), reverse=True):
+        xml = _preserve_merged_labels(xml, index)
         xml = _drop_cells(xml, index)
         xml = _drop_merges(xml, index)
         xml = _drop_widths(xml, index)
@@ -101,6 +102,40 @@ def _bump_spans(opening: str, last_index: int) -> str:
     return re.sub(r'spans="1:(\d+)"', replace, opening, count=1)
 
 
+def _preserve_merged_labels(xml: str, index: int) -> str:
+    """Переносит текст объединённого заголовка, если удаляется его первая колонка."""
+    for merge in list(MERGE_RE.finditer(xml)):
+        start_col, start_row, end_col, end_row = merge.groups()
+        start = col_number(start_col)
+        end = col_number(end_col)
+        if start != index or end <= start:
+            continue
+
+        source_ref = f"{start_col}{start_row}"
+        target_ref = f"{col_letter(start + 1)}{start_row}"
+        source_pattern = rf'<c\b[^>]*?\br="{source_ref}"[^>]*?(?:/>|>.*?</c>)'
+        target_pattern = rf'<c\b[^>]*?\br="{target_ref}"[^>]*?(?:/>|>.*?</c>)'
+        source = re.search(source_pattern, xml, re.S)
+        if source is None or not re.search(r"<(?:v|f|is)\b", source.group(0)):
+            continue
+
+        # В объединённом диапазоне непервая ячейка обычно пустая, но может
+        # иметь собственный стиль. Убираем её, чтобы не оставить два ref.
+        xml = re.sub(target_pattern, "", xml, count=1, flags=re.S)
+        source = re.search(source_pattern, xml, re.S)
+        if source is None:
+            continue
+        moved = re.sub(
+            rf'\br="{source_ref}"',
+            f'r="{target_ref}"',
+            source.group(0),
+            count=1,
+        )
+        xml = xml[: source.start()] + moved + xml[source.end() :]
+
+    return xml
+
+
 def _drop_cells(xml: str, index: int) -> str:
     def replace(match: re.Match) -> str:
         letters, row = match.group(1), match.group(2)
@@ -131,7 +166,10 @@ def _drop_merges(xml: str, index: int) -> str:
             )
         if start == end:
             return ""
-        return f'<mergeCell ref="{start_col}{start_row}:{col_letter(end - 1)}{end_row}"/>'
+        new_end = end - 1
+        if start == new_end and start_row == end_row:
+            return ""
+        return f'<mergeCell ref="{start_col}{start_row}:{col_letter(new_end)}{end_row}"/>'
 
     return MERGE_RE.sub(replace, xml)
 

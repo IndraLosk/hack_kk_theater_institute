@@ -20,8 +20,8 @@
   --shadow-menu: 0 14px 30px rgba(50, 15, 15, 0.16);
   --shadow-modal: 0 26px 60px rgba(30, 8, 8, 0.3);
   --radius: 4px;
-  --ticket-bg: var(--ticket-bg);
-  --ticket-border: var(--ticket-border);
+  --ticket-bg: var(--card);
+  --ticket-border: #b39a6a;
   --ticket-line: #b39a6a;
   --ticket-label: #8a7a5a;
   --ticket-ink: #2a2418;
